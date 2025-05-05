@@ -1,0 +1,310 @@
+import { rate, Rating, rating } from 'openskill'
+import supabase from './supabase'
+import { useToast } from 'vue-toastification'
+
+const toast = useToast()
+
+export interface Movie {
+  ids: {
+    imdb: string
+    slug: string
+    tmdb: string
+    trakt: string
+  };
+  images: {
+    "fanart": string[]
+    "poster": string[]
+    "logo": string[]
+    "clearart": string[]
+    "banner": string[]
+    "thumb": string[]
+  }
+  title: string
+  year: number
+}
+
+export interface Comparison {
+  id: string;
+  user_id: string;
+  winner_id: number;
+  loser_id: number;
+  created_at: string;
+}
+
+interface MovieRating {
+  trakt_id: number;
+  mu: number;
+  sigma: number;
+  rating: number;
+  comparison_count: number;
+}
+
+// Local storage keys
+const MOVIES_STORAGE_KEY = 'movierank_movies';
+const COMPARISONS_STORAGE_KEY = 'movierank_comparisons';
+
+export const rankingService = {
+  // Load movies from local storage
+  loadMoviesFromStorage(): Movie[] {
+    const stored = localStorage.getItem(MOVIES_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  },
+
+  // Save movies to local storage
+  saveMoviesToStorage(movies: Movie[]) {
+    console.log('saving movies', movies)
+    localStorage.setItem(MOVIES_STORAGE_KEY, JSON.stringify(movies));
+  },
+
+  // Load comparisons from local storage
+  loadComparisonsFromStorage(): Comparison[] {
+    const stored = localStorage.getItem(COMPARISONS_STORAGE_KEY);
+    return stored ? JSON.parse(stored) : [];
+  },
+
+  // Save comparisons to local storage
+  saveComparisonsToStorage(comparisons: Comparison[]) {
+    localStorage.setItem(COMPARISONS_STORAGE_KEY, JSON.stringify(comparisons));
+  },
+
+  async getMoviesByRanking(limit = 50, offset = 0): Promise<Movie[]> {
+    try {
+      // Get comparisons from local storage first
+      let comparisons = this.loadComparisonsFromStorage();
+
+      // If no local comparisons, try to fetch from server
+      if (!comparisons.length) {
+        const { data, error } = await supabase
+          .from('comparisons')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        if (data) {
+          comparisons = data;
+          this.saveComparisonsToStorage(data);
+        }
+      }
+
+      // Calculate ratings using OpenSkill
+      const movieRatings = new Map<number, MovieRating>();
+
+      // Initialize ratings for all movies
+      comparisons.forEach(comp => {
+        if (!movieRatings.has(comp.winner_id)) {
+          movieRatings.set(comp.winner_id, {
+            trakt_id: comp.winner_id,
+            mu: 25.0,
+            sigma: 8.333,
+            rating: 0.0,
+            comparison_count: 0
+          });
+        }
+        if (!movieRatings.has(comp.loser_id)) {
+          movieRatings.set(comp.loser_id, {
+            trakt_id: comp.loser_id,
+            mu: 25.0,
+            sigma: 8.333,
+            rating: 0.0,
+            comparison_count: 0
+          });
+        }
+      });
+
+      // Process comparisons in chronological order
+      comparisons
+        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+        .forEach(comp => {
+          const winner = movieRatings.get(comp.winner_id)!;
+          const loser = movieRatings.get(comp.loser_id)!;
+
+          const teams = [
+            [{ mu: winner.mu, sigma: winner.sigma }],
+            [{ mu: loser.mu, sigma: loser.sigma }]
+          ];
+
+          const [winnerNew, loserNew] = rate(teams);
+
+          winner.mu = winnerNew[0].mu;
+          winner.sigma = winnerNew[0].sigma;
+          winner.rating = rating(winnerNew[0]);
+          winner.comparison_count++;
+
+          loser.mu = loserNew[0].mu;
+          loser.sigma = loserNew[0].sigma;
+          loser.rating = rating(loserNew[0]);
+          loser.comparison_count++;
+        });
+
+      // Convert to array and sort by rating
+      const sortedMovies = Array.from(movieRatings.values())
+        .sort((a, b) => b.rating - a.rating)
+        .slice(offset, offset + limit)
+        .map(rating => {
+          const lastComparison = comparisons.reverse().find(c =>
+            c.winner_id === rating.trakt_id || c.loser_id === rating.trakt_id
+          );
+
+          if (lastComparison) {
+            if (lastComparison.winner_id === rating.trakt_id) {
+              return {
+                trakt_id: lastComparison.winner_id,
+              };
+            } else {
+              return {
+                trakt_id: lastComparison.loser_id,
+              };
+            }
+          }
+          return null;
+        })
+        .filter((movie): movie is Movie => movie !== null);
+
+      return sortedMovies;
+    } catch (error) {
+      console.error('Error fetching ranked movies:', error);
+      toast.error('Failed to load movie rankings.');
+      return [];
+    }
+  },
+
+  async getMoviesForComparison(): Promise<[Movie, Movie] | null> {
+    try {
+      // Get cached movies first
+      const cachedMovies = this.loadMoviesFromStorage();
+
+      console.log('cachedMovies', cachedMovies)
+
+      if (cachedMovies.length >= 2) {
+        // Randomly select two movies from cache
+        const shuffled = [...cachedMovies].sort(() => Math.random() - 0.5);
+        return [shuffled[0], shuffled[1]];
+      }
+
+      throw new Error('Not enough movies')
+    } catch (error) {
+      console.error('Error fetching movies for comparison:', error);
+
+      // If we have any cached movies, use them as fallback
+      const cachedMovies = this.loadMoviesFromStorage();
+      if (cachedMovies.length >= 2) {
+        const shuffled = [...cachedMovies].sort(() => Math.random() - 0.5);
+        return [shuffled[0], shuffled[1]];
+      }
+
+      toast.error('Failed to load movies for comparison.');
+      return null;
+    }
+  },
+
+  async recordComparison(
+    userId: string,
+    winnerId: string,
+    loserId: string
+  ): Promise<boolean> {
+    try {
+      const comparison = {
+        user_id: userId,
+        winner_id: winnerId,
+        loser_id: loserId,
+      };
+
+      console.log('comparison', comparison)
+
+      // Save to local storage first
+      const comparisons = this.loadComparisonsFromStorage();
+      comparisons.push({ ...comparison, id: crypto.randomUUID(), created_at: new Date().toISOString() });
+      this.saveComparisonsToStorage(comparisons);
+
+      // Then try to save to server
+      const { error } = await supabase
+        .from('comparisons')
+        .insert(comparison);
+
+      if (error) throw error;
+
+      toast.success('Comparison recorded!');
+      return true;
+    } catch (error) {
+      console.error('Error recording comparison:', error);
+      toast.warning('Comparison saved locally. Will sync when connection is restored.');
+      return true; // Return true since we saved locally
+    }
+  },
+
+  async getUserComparisonStats(userId: string): Promise<{ total: number, recentComparisons: Comparison[] }> {
+    try {
+      // Get local comparisons first
+      const localComparisons = this.loadComparisonsFromStorage();
+
+      try {
+        // Try to fetch from server and merge with local
+        const { count, error: countError } = await supabase
+          .from('comparisons')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', userId);
+
+        if (countError) throw countError;
+
+        const { data: recentComparisons, error: recentError } = await supabase
+          .from('comparisons')
+          .select('*')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(10);
+
+        if (recentError) throw recentError;
+
+        // Merge server and local comparisons
+        const allComparisons = [...(recentComparisons || []), ...localComparisons];
+        const uniqueComparisons = Array.from(
+          new Map(allComparisons.map(item => [item.id, item])).values()
+        );
+
+        return {
+          total: count || uniqueComparisons.length,
+          recentComparisons: uniqueComparisons
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+            .slice(0, 10)
+        };
+      } catch (error) {
+        // If server fetch fails, use local data only
+        console.error('Error fetching from server, using local data:', error);
+        return {
+          total: localComparisons.length,
+          recentComparisons: localComparisons
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+            .slice(0, 10)
+        };
+      }
+    } catch (error) {
+      console.error('Error fetching user comparison stats:', error);
+      toast.error('Failed to load comparison statistics.');
+      return { total: 0, recentComparisons: [] };
+    }
+  },
+
+  async exportRankings(userId: string): Promise<Blob | null> {
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/export-rankings?userId=${userId}`,
+        {
+          headers: {
+            'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY}`
+          }
+        }
+      );
+
+      if (!response.ok) throw new Error('Failed to export rankings');
+
+      const blob = await response.blob();
+      return blob;
+    } catch (error) {
+      console.error('Error exporting rankings:', error);
+      toast.error('Failed to export rankings data.');
+      return null;
+    }
+  }
+};
+
+export default rankingService;
