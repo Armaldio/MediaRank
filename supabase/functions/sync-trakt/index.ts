@@ -101,10 +101,27 @@ Deno.serve(async (req: Request) => {
     console.log('c')
 
     // --- Function to fetch watched movies (allows retrying after token refresh) ---
-    const fetchWatchedMovies = async (token: string) => {
+    const fetchWatchedMovies = async () => {
       // Fetch watched movies from Trakt.tv
       const traktResponse = await fetch(
-        `https://api.trakt.tv/sync/watched/movies?extended=images`,
+        `https://api.trakt.tv/sync/watched/movies?extended=full,images`,
+        {
+          headers: {
+            "Content-Type": "application/json",
+            "trakt-api-version": "2",
+            "trakt-api-key": TRAKT_CLIENT_ID,
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+      return traktResponse;
+    };
+    // --- End of fetchWatchedMovies function ---
+    // --- Function to fetch ratings of movies (allows retrying after token refresh) ---
+    const fetchRatingsMovies = async () => {
+      // Fetch watched movies from Trakt.tv
+      const traktResponse = await fetch(
+        `https://api.trakt.tv/sync/ratings/movies?extended=full,images&languages=fr`,
         {
           headers: {
             "Content-Type": "application/json",
@@ -118,7 +135,8 @@ Deno.serve(async (req: Request) => {
     };
     // --- End of fetchWatchedMovies function ---
 
-    let traktResponse = await fetchWatchedMovies(accessToken);
+    let traktResponse = await fetchWatchedMovies();
+    let traktRatingsResponse = await fetchRatingsMovies();
 
     console.log('traktResponse', traktResponse)
 
@@ -216,6 +234,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const watchedMovies = await traktResponse.json();
+    const ratings = await traktRatingsResponse.json();
     const errors: any[] = []
 
     // Complete success
@@ -224,7 +243,8 @@ Deno.serve(async (req: Request) => {
         success: true,
         message: `Successfully synced ${watchedMovies.length} new movies from Trakt.tv`,
         count: watchedMovies.length,
-        movies: watchedMovies,
+        movies: ratings,
+        // ratings,
       }),
       {
         status: 200,

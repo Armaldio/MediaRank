@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { format, parseISO } from 'date-fns'
 import type { RatedMovie } from '../../services/ranking'
 
 const props = defineProps<{
@@ -20,8 +21,30 @@ const posterUrl = computed(() => {
 })
 
 const formattedRating = computed(() => {
+  // This refers to the app's internal skill rating (normalizedRating)
   if (typeof props.movie.normalizedRating === 'number') {
     return props.movie.normalizedRating.toFixed(1); // Display as "7.5" for example
+  }
+  return 'N/A';
+})
+
+const userTraktRating = computed(() => {
+  // Assumes props.movie.rating is the user's Trakt rating (e.g., 7/10)
+  if (typeof props.movie.userRating === 'number') {
+    return `${props.movie.userRating}/10`;
+  }
+  return 'N/A';
+});
+
+const formattedRatedDate = computed(() => {
+  // Assumes props.movie.rated_at is the ISO string for when the Trakt rating was given
+  if (props.movie.userRatedAt) {
+    try {
+      return format(parseISO(props.movie.userRatedAt), 'MMM d, yyyy');
+    } catch (error) {
+      console.error('Error parsing userRatedAt date:', props.movie.userRatedAt, error);
+      return 'Invalid Date';
+    }
   }
   return 'N/A';
 })
@@ -54,12 +77,20 @@ function handleImageError() {
 
       <div v-if="showStats" class="movie-stats">
         <div class="stat">
-          <span class="stat-label">Rating:</span>
+          <span class="stat-label">Skill Rating:</span>
           <span class="stat-value">{{ formattedRating }}</span>
         </div>
         <div class="stat">
           <span class="stat-label">Comparisons:</span>
           <span class="stat-value">{{ movie.comparisonCount }}</span>
+        </div>
+        <div class="stat" v-if="typeof props.movie.userRating === 'number'">
+          <span class="stat-label">My Trakt Rating:</span>
+          <span class="stat-value">{{ userTraktRating }}</span>
+        </div>
+        <div class="stat" v-if="props.movie.userRatedAt">
+          <span class="stat-label">Rated On Trakt:</span>
+          <span class="stat-value">{{ formattedRatedDate }}</span>
         </div>
       </div>
     </div>
@@ -77,6 +108,7 @@ function handleImageError() {
   flex-direction: column;
   height: 100%;
   box-shadow: var(--shadow-sm);
+  min-width: 100%;
 
   &:hover {
     transform: translateY(-4px);

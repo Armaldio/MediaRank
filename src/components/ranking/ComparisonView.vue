@@ -50,7 +50,7 @@ async function selectMovie(winnerId: string, loserId: string) {
 
     <div class="comparison-container" v-if="!isLoading && moviePair">
       <div class="movie-option" @click="selectMovie(moviePair[0].ids.trakt, moviePair[1].ids.trakt)">
-        <MovieCard :movie="moviePair[0]" :showStats="false" />
+        <MovieCard :movie="moviePair[0]" :showStats="true" />
       </div>
 
       <div class="versus">
@@ -58,7 +58,7 @@ async function selectMovie(winnerId: string, loserId: string) {
       </div>
 
       <div class="movie-option" @click="selectMovie(moviePair[1].ids.trakt, moviePair[0].ids.trakt)">
-        <MovieCard :movie="moviePair[1]" :showStats="false" />
+        <MovieCard :movie="moviePair[1]" :showStats="true" />
       </div>
     </div>
 
@@ -83,7 +83,13 @@ async function selectMovie(winnerId: string, loserId: string) {
   padding: var(--spacing-2);
   position: relative;
   max-width: 1000px;
-  margin: 0 auto;
+  // margin: 0 auto;
+  width: 70%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .comparison-title {
@@ -105,6 +111,8 @@ async function selectMovie(winnerId: string, loserId: string) {
   align-items: center;
   gap: var(--spacing-3);
   margin-bottom: var(--spacing-4);
+  height: 100%;
+  overflow: hidden;
 
   @media (min-width: 768px) {
     flex-direction: row;
@@ -118,6 +126,9 @@ async function selectMovie(winnerId: string, loserId: string) {
   transition: transform var(--transition-normal);
   display: flex;
   max-width: 300px;
+  width: 100%;
+  max-height: 100%;
+  min-height: 0;
 
   &:hover {
     transform: scale(1.03);
@@ -125,6 +136,8 @@ async function selectMovie(winnerId: string, loserId: string) {
 
   @media (min-width: 768px) {
     max-width: none;
+    min-width: 0; /* Allow flex item to shrink fully, ignoring content's min-width */
+
   }
 }
 
