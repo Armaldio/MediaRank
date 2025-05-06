@@ -41,6 +41,18 @@ async function selectMovie(winnerId: string, loserId: string) {
     processingDecision.value = false
   }
 }
+async function recordDraw() {
+  if (processingDecision.value || !moviePair.value) return;
+  processingDecision.value = true;
+  try {
+    rankingService.recordDraw(userId.value, moviePair.value[0].ids.trakt, moviePair.value[1].ids.trakt);
+    await loadMoviePair();
+  } catch (error) {
+    console.error('Error recording draw:', error);
+  } finally {
+    processingDecision.value = false;
+  }
+}
 </script>
 
 <template>
@@ -71,8 +83,8 @@ async function selectMovie(winnerId: string, loserId: string) {
     <LoadingOverlay v-if="isLoading || processingDecision" transparent />
 
     <div class="comparison-actions" v-if="!isLoading && moviePair">
-      <button class="btn btn-secondary" @click="loadMoviePair">
-        Skip This Pair
+      <button class="btn btn-secondary" @click="recordDraw">
+        Skip
       </button>
     </div>
   </div>

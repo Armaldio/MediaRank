@@ -4,6 +4,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useUserPreferencesStore } from '../../stores/userPreferences'
 import rankingService, { type PopulatedComparison } from '../../services/ranking' // Updated import
 import { format, parseISO } from 'date-fns'
+import { useMovieStore } from '@/stores/movieStore';
 
 const authStore = useAuthStore()
 const preferencesStore = useUserPreferencesStore()
@@ -31,7 +32,8 @@ async function loadUserStats() {
   recentComparisons.value = []
   try {
     // Step 1: Check if base movies exist in local cache
-    const localMovies = rankingService.loadMoviesFromStorage();
+    const movieStore = useMovieStore();
+const localMovies = movieStore.movies;
 
     if (localMovies.length === 0) {
       noBaseMoviesFound.value = true;

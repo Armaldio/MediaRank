@@ -1,55 +1,77 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useUserPreferencesStore } from '../../stores/userPreferences'
-import traktService from '../../services/trakt'
-import { format, parseISO } from 'date-fns'
+import { ref, computed } from "vue";
+import { useUserPreferencesStore } from "../../stores/userPreferences";
+import traktService from "../../services/trakt";
+import { format, parseISO } from "date-fns";
 
-const preferencesStore = useUserPreferencesStore()
-const isConnecting = ref(false)
-const isSyncing = ref(false)
+const preferencesStore = useUserPreferencesStore();
+const isConnecting = ref(false);
+const isSyncing = ref(false);
 
 const lastSyncDate = computed(() => {
-  if (!preferencesStore.lastSyncDate) return 'Never'
-  return format(parseISO(preferencesStore.lastSyncDate), 'MMM d, yyyy h:mm a')
-})
+  if (!preferencesStore.lastSyncDate) return "Never";
+  return format(parseISO(preferencesStore.lastSyncDate), "MMM d, yyyy h:mm a");
+});
 
 const isConnected = computed(() => {
-  console.log('preferencesStore', preferencesStore)
+  console.log("preferencesStore", preferencesStore);
   // Check if the trakt_linked_at field is populated in the user preferences store
-  return !!preferencesStore.lastSyncDate
-})
+  return !!preferencesStore.lastSyncDate;
+});
 
 async function connectTrakt() {
-  isConnecting.value = true
+  isConnecting.value = true;
   try {
-    const authUrl = traktService.getAuthUrl()
-    window.location.href = authUrl
+    const authUrl = traktService.getAuthUrl();
+    window.location.href = authUrl;
   } catch (error) {
-    console.error('Error starting Trakt.tv connection:', error)
+    console.error("Error starting Trakt.tv connection:", error);
   } finally {
-    isConnecting.value = false
+    isConnecting.value = false;
   }
 }
+
+import rankingService from "../../services/ranking";
+
+import { useToast } from "vue-toastification";
+const toast = useToast();
 
 async function syncWatchHistory() {
+  const userId = preferencesStore.user?.id;
+  if (!userId) {
+    toast.error("You must be logged in to sync your watch history.");
+    return;
+  }
   if (!isConnected.value) {
-    await connectTrakt()
-    return
+    await connectTrakt();
+    return;
   }
 
-  isSyncing.value = true
+  isSyncing.value = true;
   try {
-    await traktService.syncWatchHistory()
+    await rankingService.syncAllUserData(userId);
   } finally {
-    isSyncing.value = false
+    isSyncing.value = false;
   }
 }
 
+import { useMovieStore } from "@/stores/movieStore";
+
 async function disconnect() {
-  // TODO: Implement a method in the store to clear Trakt credentials from the database
-  // await preferencesStore.clearTraktCredentials()
-  console.warn('Disconnect functionality needs to clear credentials in the database via the store.')
-  localStorage.removeItem('movierank_movies')
+  isConnecting.value = true;
+  try {
+    const ok = await preferencesStore.clearTraktCredentials();
+    if (ok) {
+      useMovieStore().clearMovies();
+      toast.success("Disconnected from Trakt and cleared local movies.");
+    } else {
+      toast.error("Failed to disconnect Trakt account.");
+    }
+  } catch (e) {
+    toast.error("Unexpected error during disconnect.");
+  } finally {
+    isConnecting.value = false;
+  }
 }
 </script>
 
@@ -61,12 +83,19 @@ async function disconnect() {
     </p>
 
     <div class="connection-status" :class="{ connected: isConnected }">
-      <div class="status-indicator" :aria-label="isConnected ? 'Connected' : 'Not Connected'"></div>
-      <span class="status-text">{{ isConnected ? 'Connected' : 'Not Connected' }}</span>
+      <div
+        class="status-indicator"
+        :aria-label="isConnected ? 'Connected' : 'Not Connected'"
+      ></div>
+      <span class="status-text">{{
+        isConnected ? "Connected" : "Not Connected"
+      }}</span>
     </div>
 
     <div class="sync-info">
-      <p>Last synchronized: <span>{{ lastSyncDate }}</span></p>
+      <p>
+        Last synchronized: <span>{{ lastSyncDate }}</span>
+      </p>
     </div>
 
     <div class="settings-actions">
@@ -90,10 +119,7 @@ async function disconnect() {
           <span v-else>Sync Watch History</span>
         </button>
 
-        <button
-          class="btn btn-secondary"
-          @click="disconnect"
-        >
+        <button class="btn btn-secondary" @click="disconnect">
           Disconnect
         </button>
       </template>

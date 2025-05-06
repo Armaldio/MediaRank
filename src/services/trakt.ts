@@ -3,6 +3,7 @@ import { useToast } from "vue-toastification";
 import { useUserPreferencesStore } from "../stores/userPreferences";
 import { supabase } from "./supabase"; // Assuming you have a supabase client instance exported
 import rankingService from "./ranking";
+import { useMovieStore } from "@/stores/movieStore";
 
 const toast = useToast();
 
@@ -180,7 +181,9 @@ export const traktService = {
           data.message || "Watch history synchronized successfully!"
         );
         const preferencesStore = useUserPreferencesStore();
-        await rankingService.saveMoviesToStorage(
+        const movieStore = useMovieStore();
+
+        await movieStore.setMovies(
           data.movies.map((x) => ({
             ...x.movie,
             userRating: x.rating,

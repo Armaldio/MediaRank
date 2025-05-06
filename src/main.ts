@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import piniaPluginPersistedstate from './pinia-plugin-persistedstate' // plugin import
 import App from './App.vue'
 import router from './router'
 import Toast from 'vue-toastification'
@@ -8,6 +9,7 @@ import './assets/styles/main.scss'
 
 const app = createApp(App)
 const pinia = createPinia()
+pinia.use(piniaPluginPersistedstate)
 
 app.use(pinia)
 app.use(router)

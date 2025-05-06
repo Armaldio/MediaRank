@@ -1,67 +1,72 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import rankingService, { type Movie } from '../../services/ranking'
-import MovieCard from '../ui/MovieCard.vue'
-import LoadingOverlay from '../ui/LoadingOverlay.vue'
+import { ref, onMounted } from "vue";
+import rankingService, { type Movie } from "../../services/ranking";
+import MovieCard from "../ui/MovieCard.vue";
+import LoadingOverlay from "../ui/LoadingOverlay.vue";
+import { useMovieStore } from "@/stores/movieStore";
 
-const movies = ref<Movie[]>([])
-const isLoading = ref(true)
-const currentPage = ref(0)
-const pageSize = 20
-const hasMorePages = ref(true)
-const noBaseMoviesFound = ref(false) // New state for when no movies are in cache
+const movies = ref<Movie[]>([]);
+const isLoading = ref(true);
+const currentPage = ref(0);
+const pageSize = 20;
+const hasMorePages = ref(true);
+const noBaseMoviesFound = ref(false); // New state for when no movies are in cache
 
 onMounted(async () => {
-  await loadInitialMovies()
-})
+  await loadInitialMovies();
+});
 
 async function loadInitialMovies() {
-  isLoading.value = true
-  noBaseMoviesFound.value = false // Reset state
-  movies.value = [] // Clear previous movies
+  isLoading.value = true;
+  noBaseMoviesFound.value = false; // Reset state
+  movies.value = []; // Clear previous movies
 
   try {
     // Step 1: Retrieve movies from local cache to check if any exist
-    const localMovies = rankingService.loadMoviesFromStorage();
+    const movieStore = useMovieStore();
+    const localMovies = movieStore.movies;
 
     if (localMovies.length === 0) {
       noBaseMoviesFound.value = true;
     } else {
       // Step 2: Local movies exist, so attempt to get them ranked
-      const rankedMoviesData = await rankingService.getMoviesByRanking(pageSize, 0);
+      const rankedMoviesData = await rankingService.getMoviesByRanking(
+        pageSize,
+        0
+      );
       movies.value = rankedMoviesData;
       currentPage.value = 0;
     }
-    console.log('movies', movies)
+    console.log("movies", movies);
   } catch (error) {
-    console.error('Error loading initial movies:', error)
+    console.error("Error loading initial movies:", error);
     // movies.value is already empty or became [] due to error in getMoviesByRanking
   } finally {
-    isLoading.value = false
+    isLoading.value = false;
     hasMorePages.value = movies.value.length === pageSize; // Update based on actual movies loaded
   }
 }
 
 async function loadMoreMovies() {
-  if (!hasMorePages.value || isLoading.value) return
+  if (!hasMorePages.value || isLoading.value) return;
 
-  isLoading.value = true
+  isLoading.value = true;
   try {
-    const nextPage = currentPage.value + 1
-    const offset = nextPage * pageSize
-    const newMovies = await rankingService.getMoviesByRanking(pageSize, offset)
+    const nextPage = currentPage.value + 1;
+    const offset = nextPage * pageSize;
+    const newMovies = await rankingService.getMoviesByRanking(pageSize, offset);
 
     if (newMovies.length > 0) {
-      movies.value = [...movies.value, ...newMovies]
-      currentPage.value = nextPage
-      hasMorePages.value = newMovies.length === pageSize
+      movies.value = [...movies.value, ...newMovies];
+      currentPage.value = nextPage;
+      hasMorePages.value = newMovies.length === pageSize;
     } else {
-      hasMorePages.value = false
+      hasMorePages.value = false;
     }
   } catch (error) {
-    console.error('Error loading more movies:', error)
+    console.error("Error loading more movies:", error);
   } finally {
-    isLoading.value = false
+    isLoading.value = false;
   }
 }
 </script>
@@ -69,52 +74,40 @@ async function loadMoreMovies() {
 <template>
   <div class="rankings-list">
     <h1 class="rankings-title">Movie Rankings</h1>
-    <p class="rankings-subtitle">Based on your comparisons using the OpenSkill algorithm</p>
+    <p class="rankings-subtitle">
+      Based on your comparisons using the OpenSkill algorithm
+    </p>
 
     <!-- Show loading overlay ONLY during the initial data fetch when movies array is still empty -->
     <div
       v-if="isLoading && movies.length === 0 && currentPage === 0"
       class="rankings-loading"
     >
-
       <LoadingOverlay />
     </div>
 
     <!-- Case 1: No base movies found in local storage after initial load -->
-    <div
-      v-else-if="!isLoading && noBaseMoviesFound"
-      class="no-movies-synced"
-    >
+    <div v-else-if="!isLoading && noBaseMoviesFound" class="no-movies-synced">
       <p>No movies found in your local cache.</p>
-      <p>Please sync your Trakt.tv watch history in the settings to build your movie list.</p>
-      <router-link
-        to="/settings"
-        class="btn btn-primary"
-      >Go to Settings</router-link>
+      <p>
+        Please sync your Trakt.tv watch history in the settings to build your
+        movie list.
+      </p>
+      <router-link to="/settings" class="btn btn-primary"
+        >Go to Settings</router-link
+      >
     </div>
     <!-- Case 2: Base movies exist, but no ranked movies returned (e.g., no comparisons made yet) -->
-    <div
-      v-else-if="!isLoading && movies.length === 0"
-      class="no-rankings"
-    >
-
+    <div v-else-if="!isLoading && movies.length === 0" class="no-rankings">
       <p>No rankings available yet.</p>
       <p>Start comparing movies to build your personal ranking.</p>
-      <router-link
-        to="/compare"
-        class="btn btn-primary"
-      >Compare Movies</router-link>
+      <router-link to="/compare" class="btn btn-primary"
+        >Compare Movies</router-link
+      >
     </div>
 
-    <div
-      v-else
-      class="movies-grid"
-    >
-      <div
-        v-for="(movie, index) in movies"
-        :key="movie.id"
-        class="movie-item"
-      >
+    <div v-else class="movies-grid">
+      <div v-for="(movie, index) in movies" :key="movie.id" class="movie-item">
         <MovieCard
           :movie="movie"
           :ranking="index + 1"
@@ -124,10 +117,7 @@ async function loadMoreMovies() {
       </div>
     </div>
 
-    <div
-      v-if="hasMorePages && movies.length > 0"
-      class="load-more"
-    >
+    <div v-if="hasMorePages && movies.length > 0" class="load-more">
       <button
         class="btn btn-outline"
         @click="loadMoreMovies"

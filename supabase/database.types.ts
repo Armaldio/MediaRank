@@ -38,86 +38,23 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          loser_id: string
+          loser_id: number
           user_id: string
-          winner_id: string
+          winner_id: number
         }
         Insert: {
           created_at?: string
           id?: string
-          loser_id: string
+          loser_id: number
           user_id: string
-          winner_id: string
+          winner_id: number
         }
         Update: {
           created_at?: string
           id?: string
-          loser_id?: string
+          loser_id?: number
           user_id?: string
-          winner_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "comparisons_loser_id_fkey"
-            columns: ["loser_id"]
-            isOneToOne: false
-            referencedRelation: "movies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "comparisons_winner_id_fkey"
-            columns: ["winner_id"]
-            isOneToOne: false
-            referencedRelation: "movies"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      movies: {
-        Row: {
-          comparison_count: number
-          created_at: string
-          id: string
-          imdb_id: string | null
-          mu: number
-          poster_url: string | null
-          rating: number
-          sigma: number
-          title: string
-          tmdb_id: number | null
-          trakt_id: number
-          updated_at: string
-          year: number
-        }
-        Insert: {
-          comparison_count?: number
-          created_at?: string
-          id?: string
-          imdb_id?: string | null
-          mu?: number
-          poster_url?: string | null
-          rating?: number
-          sigma?: number
-          title: string
-          tmdb_id?: number | null
-          trakt_id: number
-          updated_at?: string
-          year: number
-        }
-        Update: {
-          comparison_count?: number
-          created_at?: string
-          id?: string
-          imdb_id?: string | null
-          mu?: number
-          poster_url?: string | null
-          rating?: number
-          sigma?: number
-          title?: string
-          tmdb_id?: number | null
-          trakt_id?: number
-          updated_at?: string
-          year?: number
+          winner_id?: number
         }
         Relationships: []
       }
@@ -128,10 +65,8 @@ export type Database = {
           last_sync_date: string | null
           theme: string
           trakt_access_token: string | null
-          trakt_access_token_iv: string | null
           trakt_linked_at: string | null
           trakt_refresh_token: string | null
-          trakt_refresh_token_iv: string | null
           trakt_token_created_at: string | null
           trakt_token_expires_in: number | null
           updated_at: string
@@ -143,10 +78,8 @@ export type Database = {
           last_sync_date?: string | null
           theme?: string
           trakt_access_token?: string | null
-          trakt_access_token_iv?: string | null
           trakt_linked_at?: string | null
           trakt_refresh_token?: string | null
-          trakt_refresh_token_iv?: string | null
           trakt_token_created_at?: string | null
           trakt_token_expires_in?: number | null
           updated_at?: string
@@ -158,10 +91,8 @@ export type Database = {
           last_sync_date?: string | null
           theme?: string
           trakt_access_token?: string | null
-          trakt_access_token_iv?: string | null
           trakt_linked_at?: string | null
           trakt_refresh_token?: string | null
-          trakt_refresh_token_iv?: string | null
           trakt_token_created_at?: string | null
           trakt_token_expires_in?: number | null
           updated_at?: string
@@ -174,28 +105,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_movies_for_comparison: {
-        Args: { user_id: string }
-        Returns: {
-          comparison_count: number
-          created_at: string
-          id: string
-          imdb_id: string | null
-          mu: number
-          poster_url: string | null
-          rating: number
-          sigma: number
-          title: string
-          tmdb_id: number | null
-          trakt_id: number
-          updated_at: string
-          year: number
-        }[]
-      }
-      increment_comparison_count: {
-        Args: { movie_id: string }
-        Returns: number
-      }
+      [_ in never]: never
     }
     Enums: {
       [_ in never]: never

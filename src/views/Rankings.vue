@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import RankingsList from '../components/ranking/RankingsList.vue'
+import NewLeaderboard from '../components/ranking/NewLeaderboard.vue'
 </script>
 
 <template>
   <div class="rankings-page">
-    <RankingsList />
+    <NewLeaderboard />
   </div>
 </template>

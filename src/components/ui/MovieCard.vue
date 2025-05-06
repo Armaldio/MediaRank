@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { format, parseISO } from 'date-fns'
 import type { RatedMovie } from '../../services/ranking'
+import { onMounted } from 'vue'
 
 const props = defineProps<{
   movie: RatedMovie;
@@ -77,6 +78,35 @@ function handlePosterImageError() {
 function handleFanartImageError() {
   fanartImageError.value = true
 }
+
+const showDetailsModal = ref(false)
+const isLoadingDetails = ref(false)
+const movieDetails = ref<any>(null)
+const trailerUrl = ref<string | null>(null)
+
+async function openDetailsModal() {
+  showDetailsModal.value = true
+  if (!movieDetails.value) {
+    isLoadingDetails.value = true
+    try {
+      // Try to fetch extra details from TMDB or Trakt
+      const traktId = parseInt(props.movie.ids.trakt, 10)
+      const traktService = (await import('../../services/trakt')).default
+      movieDetails.value = await traktService.getMovieDetails(traktId)
+      // Try to get trailer from TMDB if possible
+      if (movieDetails.value?.ids?.tmdb) {
+        trailerUrl.value = await traktService.getTMDBTrailerUrl(movieDetails.value.ids.tmdb)
+      }
+    } catch (err) {
+      console.error('Failed to fetch movie details', err)
+    } finally {
+      isLoadingDetails.value = false
+    }
+  }
+}
+function closeDetailsModal() {
+  showDetailsModal.value = false
+}
 </script>
 
 <template>
@@ -119,6 +149,29 @@ function handleFanartImageError() {
           <span class="stat-label">Rated On Trakt:</span>
           <span class="stat-value">{{ formattedRatedDate }}</span>
         </div>
+      </div>
+    </div>
+    <button class="movie-info-btn" @click.stop @mousedown.stop="openDetailsModal" :title="'More info about ' + movie.title">
+      <span aria-label="More Info" role="img">ℹ️</span>
+    </button>
+    <div v-if="showDetailsModal" class="modal-overlay" @click.stop @mousedown.stop @click.self="closeDetailsModal">
+      <div class="modal-content" @click.stop @mousedown.stop>
+        <button class="modal-close" @click.stop @mousedown.stop="closeDetailsModal">&times;</button>
+        <div v-if="isLoadingDetails" class="modal-loading">Loading...</div>
+        <template v-else>
+          <h2>{{ movieDetails?.title || movie.title }}</h2>
+          <p v-if="movieDetails?.overview">{{ movieDetails.overview }}</p>
+          <p v-else>No description available.</p>
+          <div v-if="trailerUrl" class="trailer-container">
+            <iframe :src="trailerUrl" width="100%" height="315" frameborder="0" allowfullscreen></iframe>
+          </div>
+          <div class="modal-stats">
+            <div><strong>Year:</strong> {{ movie.year }}</div>
+            <div><strong>Comparisons:</strong> {{ movie.comparisonCount }}</div>
+            <div v-if="typeof movie.normalizedRating === 'number'"><strong>Skill Rating:</strong> {{ formattedRating }}</div>
+            <div v-if="typeof movie.userRating === 'number'"><strong>My Trakt Rating:</strong> {{ userTraktRating }}</div>
+          </div>
+        </template>
       </div>
     </div>
   </div>
@@ -307,5 +360,77 @@ gap: 0;
       font-weight: 500;
     }
   }
+}
+
+.movie-info-btn {
+  margin-top: var(--spacing-2);
+  background: none;
+  border: none;
+  color: var(--color-text-secondary);
+  font-size: 0.98rem;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 50%;
+  line-height: 1;
+  text-decoration: none;
+  transition: background 0.18s, color 0.18s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  &:hover, &:focus {
+    background: var(--color-surface-variant);
+    color: var(--color-accent);
+    outline: none;
+  }
+  &:active {
+    background: var(--color-surface);
+    color: var(--color-primary);
+  }
+  span[role="img"] {
+    font-size: 1.1em;
+    vertical-align: middle;
+  }
+}
+.modal-overlay {
+  position: fixed;
+  z-index: 9999;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal-content {
+  background: var(--color-surface);
+  border-radius: var(--border-radius-md);
+  padding: 2rem;
+  max-width: 500px;
+  width: 90vw;
+  position: relative;
+  box-shadow: var(--shadow-lg);
+}
+.modal-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: none;
+  border: none;
+  font-size: 2rem;
+  color: var(--color-error);
+  cursor: pointer;
+}
+.modal-loading {
+  text-align: center;
+  font-size: 1.2rem;
+  color: var(--color-text-secondary);
+}
+.trailer-container {
+  margin: 1rem 0;
+}
+.modal-stats {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 </style>

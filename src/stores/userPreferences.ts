@@ -137,9 +137,15 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
   }
 
   // Watch for auth state changes
-  watch(() => authStore.isAuthenticated, (isAuthenticated) => {
+  watch(() => authStore.isAuthenticated, async (isAuthenticated) => {
     if (isAuthenticated) {
       loadPreferences()
+      // Retrieve both Trakt and comparison data after login
+      const userId = authStore.user?.id
+      if (userId) {
+        const rankingService = (await import('../services/ranking')).default
+        await rankingService.syncAllUserData(userId)
+      }
     } else {
       // Reset to defaults when logged out
       theme.value = 'dark'
@@ -149,6 +155,40 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
     }
   }, { immediate: true })
 
+  async function clearTraktCredentials() {
+    if (!authStore.isAuthenticated) return false;
+    isLoading.value = true;
+    try {
+      // Remove Trakt-related fields from user_preferences (customize field names as needed)
+      let error;
+      if (preferenceId.value) {
+        ({ error } = await supabase
+          .from('user_preferences')
+          .update({
+            trakt_username: null,
+            trakt_access_token: null,
+            trakt_refresh_token: null,
+            trakt_token_created_at: null,
+            trakt_token_expires_in: null,
+            trakt_linked_at: null
+          })
+          .eq('id', preferenceId.value));
+      }
+      // Optionally, clear any other local state
+      // lastSyncDate is often used as a "connected" indicator, so clear it
+      lastSyncDate.value = null;
+      await savePreferences();
+      toast.success('Disconnected Trakt account.');
+      return true;
+    } catch (error) {
+      console.error('Error clearing Trakt credentials:', error);
+      toast.error('Failed to disconnect Trakt account.');
+      return false;
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   return {
     theme,
     lastSyncDate,
@@ -156,6 +196,7 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
     loadPreferences,
     savePreferences,
     updateLastSyncDate,
-    toggleTheme
+    toggleTheme,
+    clearTraktCredentials
   }
 })

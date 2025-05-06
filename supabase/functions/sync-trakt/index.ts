@@ -101,21 +101,21 @@ Deno.serve(async (req: Request) => {
     console.log('c')
 
     // --- Function to fetch watched movies (allows retrying after token refresh) ---
-    const fetchWatchedMovies = async () => {
-      // Fetch watched movies from Trakt.tv
-      const traktResponse = await fetch(
-        `https://api.trakt.tv/sync/watched/movies?extended=full,images`,
-        {
-          headers: {
-            "Content-Type": "application/json",
-            "trakt-api-version": "2",
-            "trakt-api-key": TRAKT_CLIENT_ID,
-            Authorization: `Bearer ${accessToken}`,
-          },
-        }
-      );
-      return traktResponse;
-    };
+    // const fetchWatchedMovies = async () => {
+    //   // Fetch watched movies from Trakt.tv
+    //   const traktResponse = await fetch(
+    //     `https://api.trakt.tv/sync/watched/movies?extended=full,images`,
+    //     {
+    //       headers: {
+    //         "Content-Type": "application/json",
+    //         "trakt-api-version": "2",
+    //         "trakt-api-key": TRAKT_CLIENT_ID,
+    //         Authorization: `Bearer ${accessToken}`,
+    //       },
+    //     }
+    //   );
+    //   return traktResponse;
+    // };
     // --- End of fetchWatchedMovies function ---
     // --- Function to fetch ratings of movies (allows retrying after token refresh) ---
     const fetchRatingsMovies = async () => {
@@ -135,19 +135,15 @@ Deno.serve(async (req: Request) => {
     };
     // --- End of fetchWatchedMovies function ---
 
-    let traktResponse = await fetchWatchedMovies();
+    // let traktResponse = await fetchWatchedMovies();
     let traktRatingsResponse = await fetchRatingsMovies();
 
-    console.log('traktResponse', traktResponse)
+    // console.log('traktResponse', traktResponse)
 
     console.log('d')
 
-    // Handle token expiration and refresh
-    if (traktResponse.status === 401) {
-      console.log(
-        "Trakt access token expired or invalid. Attempting refresh..."
-      );
-
+    // If either fetch returns 401, try to refresh token
+    if (traktRatingsResponse.status === 401) {
       const refreshResponse = await fetch("https://api.trakt.tv/oauth/token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -162,39 +158,28 @@ Deno.serve(async (req: Request) => {
 
       if (!refreshResponse.ok) {
         const errorText = await refreshResponse.text();
-        console.error(
-          `Trakt token refresh failed: Status ${refreshResponse.status}, Response: ${errorText}`
-        );
         return new Response(
           JSON.stringify({
             success: false,
-            message:
-              "Failed to refresh Trakt token. Please reconnect Trakt.tv.",
+            message: "Failed to refresh Trakt token. Please reconnect Trakt.tv.",
+            error: errorText,
           }),
-          {
-            status: 401,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          }
+          { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
 
       const newTokens = await refreshResponse.json();
       accessToken = newTokens.access_token;
-      refreshToken = newTokens.refresh_token; // Trakt usually sends a new refresh token
+      refreshToken = newTokens.refresh_token;
 
-      // Update tokens in Supabase (use service role key for this background task)
-      const adminSupabase = createClient<Database>(
-        SUPABASE_URL,
-        SUPABASE_SERVICE_ROLE_KEY
-      ); // Use service key client
-      const { error: updateError } = await adminSupabase
+      // Update DB with new tokens and correct fields
+      const { error: updateError } = await supabaseAdmin
         .from("user_preferences")
         .update({
           trakt_access_token: accessToken,
           trakt_refresh_token: refreshToken,
-          trakt_token_expires_at: new Date(
-            Date.now() + newTokens.expires_in * 1000
-          ).toISOString(),
+          trakt_token_created_at: new Date().toISOString(),
+          trakt_token_expires_in: newTokens.expires_in,
         })
         .eq("user_id", userId);
 
@@ -211,29 +196,22 @@ Deno.serve(async (req: Request) => {
         );
       }
 
-      // Retry fetching watched movies with the new token
-      traktResponse = await fetchWatchedMovies(accessToken);
+      // Retry both fetches with new token
+      // traktResponse = await fetchWatchedMovies();
+      traktRatingsResponse = await fetchRatingsMovies();
     }
 
-    // Handle final Trakt API response after potential refresh
-    if (!traktResponse.ok) {
-      const errorText = await traktResponse.text();
-      console.error(
-        `Trakt API error after potential refresh: Status ${traktResponse.status}, Response: ${errorText}`
-      );
+    if (!traktRatingsResponse.ok) {
+      const errorText = await traktRatingsResponse.text();
       return new Response(
         JSON.stringify({
           success: false,
-          message: `Failed to fetch data from Trakt.tv: ${traktResponse.status} ${errorText}`,
+          message: `Failed to fetch data from Trakt.tv: ${traktRatingsResponse.status} ${errorText}`,
         }),
-        {
-          status: traktResponse.status,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        }
+        { status: traktRatingsResponse.status, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const watchedMovies = await traktResponse.json();
     const ratings = await traktRatingsResponse.json();
     const errors: any[] = []
 
@@ -241,8 +219,8 @@ Deno.serve(async (req: Request) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Successfully synced ${watchedMovies.length} new movies from Trakt.tv`,
-        count: watchedMovies.length,
+        message: `Successfully synced ${ratings.length} new movies from Trakt.tv`,
+        count: ratings.length,
         movies: ratings,
         // ratings,
       }),
@@ -251,7 +229,7 @@ Deno.serve(async (req: Request) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       }
     );
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error syncing Trakt.tv data:", error);
 
     return new Response(
