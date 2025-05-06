@@ -83,13 +83,16 @@ async function selectMovie(winnerId: string, loserId: string) {
   padding: var(--spacing-2);
   position: relative;
   max-width: 1000px;
-  // margin: 0 auto;
-  width: 70%;
+  width: 90%; // Use more width on smaller screens
+  margin: 0 auto; // Ensure centering
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+
+  @media (min-width: 768px) {
+    width: 70%; // Revert to 70% on larger screens
+  }
 }
 
 .comparison-title {
@@ -97,26 +100,38 @@ async function selectMovie(winnerId: string, loserId: string) {
   margin-bottom: var(--spacing-1);
   font-size: 1.75rem;
   color: var(--color-primary);
+  font-size: 1.5rem; // Default smaller size for mobile
+
+  @media (min-width: 768px) {
+    font-size: 1.75rem; // Larger size for desktop
+  }
 }
 
 .comparison-subtitle {
   text-align: center;
   margin-bottom: var(--spacing-4);
   color: var(--color-text-secondary);
+  display: none;
+
+  @media (min-width: 768px) {
+    display: block;
+  }
 }
 
 .comparison-container {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--spacing-3);
-  margin-bottom: var(--spacing-4);
-  height: 100%;
+  gap: var(--spacing-1);
+  flex-grow: 1;
+  min-height: 0; // Important for flex children that need to shrink
   overflow: hidden;
+  width: 100%;
 
   @media (min-width: 768px) {
     flex-direction: row;
     align-items: stretch;
+    gap: var(--spacing-3);
   }
 }
 
@@ -137,9 +152,10 @@ async function selectMovie(winnerId: string, loserId: string) {
   @media (min-width: 768px) {
     max-width: none;
     min-width: 0; /* Allow flex item to shrink fully, ignoring content's min-width */
-
   }
 }
+
+
 
 .versus {
   display: flex;
@@ -161,10 +177,24 @@ async function selectMovie(winnerId: string, loserId: string) {
   }
 }
 
+@media (max-width: 768px) {
+  .versus {
+    font-size: 1rem;
+    margin: -16px;
+    z-index: 1;
+
+    span {
+    width: 30px;
+    height: 30px;
+  }
+  }
+}
+
 .comparison-actions {
   display: flex;
   justify-content: center;
-  margin-top: var(--spacing-2);
+  margin-top: var(--spacing-3); // Increased margin for better separation
+  padding-bottom: var(--spacing-1); // Ensure some padding at the very bottom within .comparison-view
 }
 
 .no-movies {

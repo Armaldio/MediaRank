@@ -11,13 +11,28 @@ const props = defineProps<{
   showStats?: boolean;
 }>()
 
-const imageError = ref(false)
+const posterImageError = ref(false)
+const fanartImageError = ref(false)
 
-const posterUrl = computed(() => {
-  if (imageError.value || !props.movie.images?.poster?.[0]) {
-    return `https://placehold.co/300x450/1E1E1E/CCCCCC?text=${encodeURIComponent(props.movie.title)}`
+const posterImageUrl = computed(() => {
+  if (posterImageError.value || !props.movie.images?.poster?.[0]) {
+    return `https://placehold.co/300x450/1E1E1E/CCCCCC?text=${encodeURIComponent(props.movie.title)}%0APoster`
   }
   return `https://${props.movie.images.poster[0]}`
+})
+
+const fanartImageUrl = computed(() => {
+  if (fanartImageError.value || !props.movie.images?.fanart?.[0]) {
+    // Fallback for fanart, could be a different placeholder or even the poster
+    // Using a 16:9 placeholder for fanart
+    return `https://placehold.co/640x360/1E1E1E/CCCCCC?text=${encodeURIComponent(props.movie.title)}%0AFanart`
+  }
+  // Assuming fanart URLs might also be full URLs or relative paths like posters
+  const fanartPath = props.movie.images.fanart[0];
+  if (fanartPath.startsWith('http')) {
+    return fanartPath;
+  }
+  return `https://${fanartPath}`;
 })
 
 const formattedRating = computed(() => {
@@ -55,8 +70,12 @@ const rankClass = computed(() => {
   return ''
 })
 
-function handleImageError() {
-  imageError.value = true
+function handlePosterImageError() {
+  posterImageError.value = true
+}
+
+function handleFanartImageError() {
+  fanartImageError.value = true
 }
 </script>
 
@@ -64,10 +83,18 @@ function handleImageError() {
   <div class="movie-card" :class="[rankClass]">
     <div class="movie-poster">
       <img
-        :src="posterUrl"
+        class="poster-image"
+        :src="posterImageUrl"
         :alt="`${movie.title} poster`"
         loading="lazy"
-        @error="handleImageError"
+        @error="handlePosterImageError"
+      />
+      <img
+        class="fanart-image"
+        :src="fanartImageUrl"
+        :alt="`${movie.title} fanart`"
+        loading="lazy"
+        @error="handleFanartImageError"
       />
       <div v-if="showRanking && ranking" class="movie-rank">{{ ranking }}</div>
     </div>
@@ -149,22 +176,32 @@ function handleImageError() {
 .movie-poster {
   position: relative;
   width: 100%;
-  height: 0;
-  padding-bottom: 150%; // 2:3 aspect ratio
   overflow: hidden;
   background-color: var(--color-surface-variant);
+  flex-basis: 65%; // Poster container will take 65% of the card's height.
+  flex-shrink: 0; // Prevent poster from shrinking to make space for info if card height is very small.
 
-  img {
+  img { // Common styles for both image types
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
-    object-fit: cover;
     transition: transform var(--transition-normal);
   }
 
-  .movie-card:hover & img {
+  .poster-image {
+    object-fit: contain; // Posters are often best with 'contain'
+    display: block; // Show by default
+  }
+
+  .fanart-image {
+    object-fit: cover; // Fanart usually looks better with 'cover'
+    display: none; // Hide by default
+  }
+
+  .movie-card:hover & .poster-image,
+  .movie-card:hover & .fanart-image { // Apply hover to the visible image
     transform: scale(1.05);
   }
 }
@@ -190,17 +227,17 @@ function handleImageError() {
   flex-grow: 1;
   display: flex;
   flex-direction: column;
+  min-height: 0; // Still good for flex children in general, especially on desktop.
+  // overflow-y: auto; // Removed: We don't want this section to scroll.
 }
 
 .movie-title {
   font-size: 1rem;
   font-weight: 600;
   margin-bottom: var(--spacing-1);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
 }
 
 .movie-year {
@@ -209,14 +246,53 @@ function handleImageError() {
   margin-bottom: var(--spacing-1);
 }
 
+@media (max-width: 767px) { // Mobile specific styles
+  .movie-poster {
+    // flex-basis: auto; // Not needed if we use flex-grow
+    // height: 180px;    // Removed: We want flexible height for the image
+    flex-grow: 1;       // Allow poster to take remaining vertical space
+    flex-shrink: 1;     // Allow poster to shrink if card is very short (default is 1)
+    min-height: 50px;  // Set a minimum reasonable height for the image, adjust as needed
+
+    .poster-image {
+      display: none; // Hide poster on mobile
+    }
+    .fanart-image {
+      display: block; // Show fanart on mobile
+    }
+  }
+
+  .movie-info {
+    flex-grow: 0;     // Info section takes only the height its content needs
+    flex-shrink: 0;   // Prevent info section from shrinking its content
+    padding: var(--spacing-1); // Slightly reduce padding on mobile if needed
+  }
+
+  .movie-title {
+    font-size: 0.9rem; // Slightly smaller title on mobile
+    // Ensure min-height to prevent layout jank if title is short
+  }
+
+  .movie-year {
+    font-size: 0.8rem;
+    margin-bottom: var(--spacing-1);
+  }
+
+  .movie-stats {
+    gap: var(--spacing-1);
+    .stat {
+      font-size: 0.8rem;
+    }
+  }
+}
+
 .movie-stats {
-  margin-top: auto;
+  margin-top: auto; // Pushes stats to the bottom of the .movie-info flex container
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-1);
+gap: 0;
   border-top: 1px solid var(--color-surface-variant);
   padding-top: var(--spacing-1);
-  margin-top: var(--spacing-1);
 
   .stat {
     display: flex;
