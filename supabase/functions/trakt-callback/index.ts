@@ -18,7 +18,7 @@ Deno.serve(async (req: Request) => {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY"); // Use anon key for auth check
     const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const TOKEN_ENCRYPTION_KEY_STRING = Deno.env.get("TOKEN_ENCRYPTION_KEY");
+    // const TOKEN_ENCRYPTION_KEY_STRING = Deno.env.get("TOKEN_ENCRYPTION_KEY");
     const SITE_URL = Deno.env.get("SITE_URL"); // Your frontend app's base URL
 
     // --- Validate Environment Variables ---
@@ -47,12 +47,12 @@ Deno.serve(async (req: Request) => {
         "Server configuration error: Missing SUPABASE_SERVICE_ROLE_KEY."
       );
     }
-    if (!TOKEN_ENCRYPTION_KEY_STRING) {
-      console.error("Missing environment variable: TOKEN_ENCRYPTION_KEY");
-      throw new Error(
-        "Server configuration error: Missing TOKEN_ENCRYPTION_KEY."
-      );
-    }
+    // if (!TOKEN_ENCRYPTION_KEY_STRING) {
+    //   console.error("Missing environment variable: TOKEN_ENCRYPTION_KEY");
+    //   throw new Error(
+    //     "Server configuration error: Missing TOKEN_ENCRYPTION_KEY."
+    //   );
+    // }
     if (!SITE_URL) {
       console.error("Missing environment variable: SITE_URL");
       throw new Error("Server configuration error: Missing SITE_URL.");
