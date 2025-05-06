@@ -31,6 +31,12 @@ export interface Comparison {
   created_at: string;
 }
 
+// Interface for comparisons populated with movie details
+export interface PopulatedComparison extends Comparison {
+  winner?: Movie;
+  loser?: Movie;
+}
+
 interface MovieRating {
   trakt_id: number;
   mu: number;
@@ -65,6 +71,20 @@ export const rankingService = {
     localStorage.setItem(MOVIES_STORAGE_KEY, JSON.stringify(movies));
   },
 
+    // Helper to parse raw comparison data (e.g., from Supabase) into Comparison[]
+    _parseRawComparisonData(rawData: any[]): Comparison[] {
+      return rawData.map((d: any) => ({
+        id: String(d.id), // Ensure id is string
+        user_id: String(d.user_id), // Ensure user_id is string
+        winner_id: parseInt(String(d.winner_id), 10), // Ensure string then parse to number
+        loser_id: parseInt(String(d.loser_id), 10),   // Ensure string then parse to number
+        created_at: String(d.created_at), // Ensure created_at is string
+        // Spread other potential fields if the select is not specific enough
+        // or if d has more fields than Comparison interface.
+        // However, it's better to ensure d matches Comparison structure.
+      }));
+    },
+
   // Load comparisons from local storage
   loadComparisonsFromStorage(): Comparison[] {
     const stored = localStorage.getItem(COMPARISONS_STORAGE_KEY);
@@ -83,15 +103,15 @@ export const rankingService = {
 
       // If no local comparisons, try to fetch from server
       // if (!comparisons.length) {
-      let comparisons = [];
-      const { data, error } = await supabase
+        let comparisons: Comparison[] = [];
+        const { data: rawData, error } = await supabase  
         .from("comparisons")
         .select("*")
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      if (data) {
-        comparisons = data;
+      if (rawData) {
+        comparisons = this._parseRawComparisonData(rawData);
         // this.saveComparisonsToStorage(data);
       }
       // }
@@ -255,15 +275,19 @@ export const rankingService = {
       console.log("comparison", comparison);
 
       // Save to local storage first
-      const comparisons = this.loadComparisonsFromStorage();
-      comparisons.push({
-        ...comparison,
+      const localComparisons = this.loadComparisonsFromStorage();
+      const newLocalComparison: Comparison = {
         id: crypto.randomUUID(),
         created_at: new Date().toISOString(),
-      });
-      this.saveComparisonsToStorage(comparisons);
+        user_id: userId,
+        winner_id: parseInt(winnerId, 10), // Parse to number for local storage
+        loser_id: parseInt(loserId, 10),   // Parse to number for local storage
+      };
+      localComparisons.push(newLocalComparison);
+      this.saveComparisonsToStorage(localComparisons);
 
-      // Then try to save to server
+
+      // Then try to save to server (original string IDs as Supabase might expect text)
       const { error } = await supabase.from("comparisons").insert(comparison);
 
       if (error) throw error;
@@ -281,21 +305,38 @@ export const rankingService = {
 
   async getUserComparisonStats(
     userId: string
-  ): Promise<{ total: number; recentComparisons: Comparison[] }> {
+  ): Promise<{ total: number; recentComparisons: PopulatedComparison[] }> {
     try {
-      // Get local comparisons first
-      const localComparisons = this.loadComparisonsFromStorage();
+      const allMovies = this.loadMoviesFromStorage();
+      const movieMap = new Map<number, Movie>(
+        allMovies.map(m => [parseInt(m.ids.trakt, 10), m])
+      );
+
+      const populate = (comps: Comparison[]): PopulatedComparison[] => {
+        return comps.map(comp => ({
+          ...comp,
+          winner: movieMap.get(comp.winner_id),
+          loser: movieMap.get(comp.loser_id),
+        }));
+      };
+
+      let totalUserComparisons = 0;
+      let recentUserComparisons: Comparison[] = [];
+
 
       try {
-        // Try to fetch from server and merge with local
+        // Fetch total count from server
         const { count, error: countError } = await supabase
           .from("comparisons")
           .select("*", { count: "exact", head: true })
           .eq("user_id", userId);
 
         if (countError) throw countError;
+        totalUserComparisons = count || 0;
 
-        const { data: recentComparisons, error: recentError } = await supabase
+
+        // Fetch recent comparisons from server
+        const { data: rawRecentData, error: recentError } = await supabase
           .from("comparisons")
           .select("*")
           .eq("user_id", userId)
@@ -304,28 +345,30 @@ export const rankingService = {
 
         if (recentError) throw recentError;
 
-        // Merge server and local comparisons
-        const allComparisons = [
-          ...(recentComparisons || []),
-          ...localComparisons,
-        ];
-        const uniqueComparisons = Array.from(
-          new Map(allComparisons.map((item) => [item.id, item])).values()
-        );
+        recentUserComparisons = rawRecentData ? this._parseRawComparisonData(rawRecentData) : [];
+
 
         return {
-          total: count || uniqueComparisons.length,
-          recentComparisons: uniqueComparisons
-            .sort(
-              (a, b) =>
-                new Date(b.created_at).getTime() -
-                new Date(a.created_at).getTime()
-            )
-            .slice(0, 10),
+          total: totalUserComparisons,
+          recentComparisons: populate(recentUserComparisons),
+
         };
       } catch (error) {
-        // If server fetch fails, use local data only
+        // If server fetch fails, use local data as a fallback for recent comparisons
         console.error("Error fetching from server, using local data:", error);
+        const localComparisons = this.loadComparisonsFromStorage().filter(c => c.user_id === userId);
+        
+        // For total, if count failed, we might use local length, but it could be inaccurate
+        // For simplicity, if count succeeded but recent failed, totalUserComparisons would be set.
+        // If count also failed, totalUserComparisons is 0. We can update it to local length.
+        if (totalUserComparisons === 0) {
+          totalUserComparisons = localComparisons.length;
+        }
+
+        recentUserComparisons = localComparisons
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .slice(0, 10);
+
         return {
           total: localComparisons.length,
           recentComparisons: localComparisons

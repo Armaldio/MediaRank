@@ -2,14 +2,16 @@
 import { ref, onMounted, computed } from 'vue'
 import { useAuthStore } from '../../stores/auth'
 import { useUserPreferencesStore } from '../../stores/userPreferences'
-import rankingService, { type Comparison } from '../../services/ranking'
+import rankingService, { type PopulatedComparison } from '../../services/ranking' // Updated import
 import { format, parseISO } from 'date-fns'
 
 const authStore = useAuthStore()
 const preferencesStore = useUserPreferencesStore()
 const isLoading = ref(true)
 const totalComparisons = ref(0)
-const recentComparisons = ref<Comparison[]>([])
+const recentComparisons = ref<PopulatedComparison[]>([]) // Updated type
+const noBaseMoviesFound = ref(false) // New state for when no movies are in cache
+
 
 const userId = computed(() => authStore.user?.id || '')
 const lastSyncDate = computed(() => {
@@ -23,10 +25,24 @@ onMounted(async () => {
 
 async function loadUserStats() {
   isLoading.value = true
+  noBaseMoviesFound.value = false // Reset state
+  // Default to empty/zero state before attempting to load
+  totalComparisons.value = 0
+  recentComparisons.value = []
   try {
-    const stats = await rankingService.getUserComparisonStats(userId.value)
-    totalComparisons.value = stats.total
-    recentComparisons.value = stats.recentComparisons
+    // Step 1: Check if base movies exist in local cache
+    const localMovies = rankingService.loadMoviesFromStorage();
+
+    if (localMovies.length === 0) {
+      noBaseMoviesFound.value = true;
+      // totalComparisons and recentComparisons remain at their default empty/zero state
+    } else {
+      // Step 2: Movies exist, so proceed to get user comparison stats
+      const stats = await rankingService.getUserComparisonStats(userId.value)
+      totalComparisons.value = stats.total
+      recentComparisons.value = stats.recentComparisons
+      console.log('recentComparisons', recentComparisons)
+    }
   } catch (error) {
     console.error('Error loading user stats:', error)
   } finally {
@@ -41,7 +57,7 @@ function formatDate(dateStr: string) {
 async function exportRankings() {
   const blob = await rankingService.exportRankings(userId.value)
   if (!blob) return
-  
+
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -56,33 +72,39 @@ async function exportRankings() {
 <template>
   <div class="user-stats">
     <h2 class="stats-title">Your Statistics</h2>
-    
+
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-value">{{ totalComparisons }}</div>
         <div class="stat-label">Total Comparisons</div>
       </div>
-      
+
       <div class="stat-card">
         <div class="stat-value">{{ lastSyncDate }}</div>
         <div class="stat-label">Last Trakt.tv Sync</div>
       </div>
     </div>
-    
+
     <div class="recent-activity">
       <h3 class="activity-title">Recent Comparisons</h3>
-      
+
       <div v-if="isLoading" class="loading-message">
         Loading recent activity...
       </div>
-      
+
+      <div v-else-if="noBaseMoviesFound" class="empty-state">
+        <p>No movies found in your local cache.</p>
+        <p>Please sync your Trakt.tv watch history in the settings to build your movie list and see your activity.</p>
+        <router-link to="/settings" class="btn btn-primary">Go to Settings</router-link>
+      </div>
+
       <div v-else-if="recentComparisons.length === 0" class="empty-state">
         <p>No comparisons yet. Start ranking movies!</p>
         <router-link to="/compare" class="btn btn-primary">Compare Movies</router-link>
       </div>
-      
+
       <ul v-else class="activity-list">
-        <li v-for="comparison in recentComparisons" :key="comparison.id" class="activity-item">
+        <li v-for="comparison in recentComparisons" :key="comparison.id!" class="activity-item">
           <div class="activity-date">{{ formatDate(comparison.created_at) }}</div>
           <div class="comparison-result">
             <span class="winner">{{ comparison.winner?.title }} ({{ comparison.winner?.year }})</span>
@@ -92,11 +114,11 @@ async function exportRankings() {
         </li>
       </ul>
     </div>
-    
+
     <div class="export-section">
       <h3 class="export-title">Export Your Data</h3>
       <p class="export-description">Download your current movie rankings as a CSV file.</p>
-      <button @click="exportRankings" class="btn btn-outline">
+      <button @click="exportRankings" class="btn btn-outline" :disabled="isLoading || noBaseMoviesFound">
         Export Rankings
       </button>
     </div>
@@ -122,7 +144,7 @@ async function exportRankings() {
   grid-template-columns: repeat(1, 1fr);
   gap: var(--spacing-2);
   margin-bottom: var(--spacing-4);
-  
+
   @media (min-width: 640px) {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -133,14 +155,14 @@ async function exportRankings() {
   border-radius: var(--border-radius-sm);
   padding: var(--spacing-2);
   text-align: center;
-  
+
   .stat-value {
     font-size: 1.5rem;
     font-weight: 700;
     color: var(--color-primary);
     margin-bottom: var(--spacing-1);
   }
-  
+
   .stat-label {
     font-size: 0.875rem;
     color: var(--color-text-secondary);
@@ -149,7 +171,7 @@ async function exportRankings() {
 
 .recent-activity {
   margin-bottom: var(--spacing-4);
-  
+
   .activity-title {
     font-size: 1.25rem;
     margin-bottom: var(--spacing-2);
@@ -160,42 +182,42 @@ async function exportRankings() {
 
 .activity-list {
   list-style: none;
-  
+
   .activity-item {
     padding: var(--spacing-2) 0;
     border-bottom: 1px solid var(--color-surface-variant);
-    
+
     &:last-child {
       border-bottom: none;
     }
   }
-  
+
   .activity-date {
     font-size: 0.875rem;
     color: var(--color-text-secondary);
     margin-bottom: var(--spacing-1);
   }
-  
+
   .comparison-result {
     display: flex;
     flex-direction: column;
     gap: var(--spacing-1);
-    
+
     @media (min-width: 640px) {
       flex-direction: row;
       align-items: center;
     }
-    
+
     .winner {
       font-weight: 600;
       color: var(--color-primary);
     }
-    
+
     .versus {
       color: var(--color-text-secondary);
       padding: 0 var(--spacing-1);
     }
-    
+
     .loser {
       color: var(--color-text);
     }
@@ -205,7 +227,7 @@ async function exportRankings() {
 .empty-state {
   text-align: center;
   padding: var(--spacing-3);
-  
+
   p {
     margin-bottom: var(--spacing-2);
   }
@@ -220,12 +242,12 @@ async function exportRankings() {
 .export-section {
   padding-top: var(--spacing-3);
   border-top: 1px solid var(--color-surface-variant);
-  
+
   .export-title {
     font-size: 1.25rem;
     margin-bottom: var(--spacing-1);
   }
-  
+
   .export-description {
     margin-bottom: var(--spacing-2);
     color: var(--color-text-secondary);
