@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { Movie } from '../../services/ranking'
+import type { RatedMovie } from '../../services/ranking'
 
 const props = defineProps<{
-  movie: Movie;
+  movie: RatedMovie;
   ranking?: number;
   showRanking?: boolean;
   showDetails?: boolean;
@@ -13,14 +13,17 @@ const props = defineProps<{
 const imageError = ref(false)
 
 const posterUrl = computed(() => {
-  if (imageError.value || !props.movie.images.poster[0]) {
+  if (imageError.value || !props.movie.images?.poster?.[0]) {
     return `https://placehold.co/300x450/1E1E1E/CCCCCC?text=${encodeURIComponent(props.movie.title)}`
   }
   return `https://${props.movie.images.poster[0]}`
 })
 
 const formattedRating = computed(() => {
-  return props.movie.rating.toFixed(2)
+  if (typeof props.movie.normalizedRating === 'number') {
+    return props.movie.normalizedRating.toFixed(1); // Display as "7.5" for example
+  }
+  return 'N/A';
 })
 
 const rankClass = computed(() => {
@@ -56,7 +59,7 @@ function handleImageError() {
         </div>
         <div class="stat">
           <span class="stat-label">Comparisons:</span>
-          <span class="stat-value">{{ movie.comparison_count }}</span>
+          <span class="stat-value">{{ movie.comparisonCount }}</span>
         </div>
       </div>
     </div>
