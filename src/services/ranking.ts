@@ -460,18 +460,47 @@ export const rankingService = {
       // 4. Find local-only comparisons (not in remote)
       const unsynced = local.filter((c) => !remoteKeys.has(key(c)));
 
-      // 5. Upload unsynced comparisons
-      for (const comp of unsynced) {
-        // Use original IDs for server
-        const { error } = await supabase.from("comparisons").insert({
-          user_id: comp.user_id,
-          winner_id: comp.winner_id,
-          loser_id: comp.loser_id,
-          created_at: comp.created_at,
-        });
-        if (!error) {
-          remote.push(comp); // Add to remote if upload succeeded
+      if (unsynced.length > 0) {
+        console.log(`Found ${unsynced.length} unsynced comparisons, uploading...`);
+        
+        // 5. Upload unsynced comparisons in batches for better performance
+        const BATCH_SIZE = 10; // Adjust based on your API limits
+        const successfullyUploaded: Comparison[] = [];
+        
+        for (let i = 0; i < unsynced.length; i += BATCH_SIZE) {
+          const batch = unsynced.slice(i, i + BATCH_SIZE);
+          const batchData = batch.map(comp => ({
+            user_id: comp.user_id,
+            winner_id: comp.winner_id,
+            loser_id: comp.loser_id,
+            created_at: comp.created_at,
+          }));
+          
+          const { data, error } = await supabase
+            .from("comparisons")
+            .insert(batchData)
+            .select();
+            
+          if (error) {
+            console.error("Error uploading batch:", error);
+            // Continue with next batch even if this one failed
+          } else {
+            // Mark these as successfully uploaded
+            successfullyUploaded.push(...batch);
+            console.log(`Uploaded batch ${i/BATCH_SIZE + 1}/${Math.ceil(unsynced.length/BATCH_SIZE)}`);
+          }
         }
+        
+        // Add successfully uploaded comparisons to remote list
+        remote.push(...successfullyUploaded);
+        
+        if (successfullyUploaded.length < unsynced.length) {
+          toast.warning(`Synced ${successfullyUploaded.length} of ${unsynced.length} comparisons. Some failed to upload.`);
+        } else if (successfullyUploaded.length > 0) {
+          toast.success(`Successfully synced ${successfullyUploaded.length} comparisons.`);
+        }
+      } else {
+        console.log("No unsynced comparisons found.");
       }
 
       // 6. Merge remote and local, remove duplicates
@@ -484,10 +513,18 @@ export const rankingService = {
           merged.push(c);
         }
       }
+      
       // 7. Save merged list locally
       comparisonStore.setComparisons(merged);
+      
+      // 8. Store last sync timestamp
+      localStorage.setItem('last_comparison_sync', new Date().toISOString());
+      
+      return;
     } catch (err) {
       console.error("Error syncing comparisons:", err);
+      toast.error("Failed to sync comparisons. Will try again later.");
+      throw err; // Re-throw to allow caller to handle
     }
   },
 
