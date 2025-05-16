@@ -446,14 +446,16 @@ export const rankingService = {
         .eq("user_id", userId);
       if (remoteError) throw remoteError;
       const remote = remoteRaw ? this._parseRawComparisonData(remoteRaw) : [];
+      console.log("remote", remote); // Log the remote comparisons to the console
 
       // 2. Load all local comparisons
       const comparisonStore = useComparisonStore();
       let local = comparisonStore.comparisons;
+      console.log("local", local); // Log the local comparisons to the console
 
       // 3. Build a set of unique keys (winner_id, loser_id, created_at)
       const key = (c: Comparison) =>
-        `${c.winner_id}-${c.loser_id}-${c.created_at}`;
+        `${c.winner_id}-${c.loser_id}`;
       const remoteKeys = new Set(remote.map(key));
       const localKeys = new Set(local.map(key));
 

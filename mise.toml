@@ -2,4 +2,4 @@
 deno = "latest"
 
 [env]
-SUPABASE_ACCESS_TOKEN = "sbp_3679c09b89bc4df81e447b860aac96ff49a16fa1"
+_.file = '.env'
