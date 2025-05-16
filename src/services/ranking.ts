@@ -518,14 +518,15 @@ export const rankingService = {
       localComparisons.push(newLocalComparison);
       comparisonStore.setComparisons(localComparisons);
 
-      // Then try to save to server (original string IDs as Supabase might expect text)
-      const { error } = await supabase.from("comparisons").insert(comparison);
-
-      if (error) throw error;
-
       toast.success("Comparison recorded!");
       // Sync after successful server insert
-      await this.syncComparisonsWithServer(userId);
+      this.syncComparisonsWithServer(userId)
+        .then(() => {
+          console.log("Comparisons synced successfully");
+        })
+       .catch((err) => {
+          console.error("Error syncing comparisons:", err);
+        });
       return true;
     } catch (error) {
       console.error("Error recording comparison:", error);
@@ -533,7 +534,13 @@ export const rankingService = {
         "Comparison saved locally. Will sync when connection is restored."
       );
       // Attempt sync in background (best effort)
-      this.syncComparisonsWithServer(userId);
+      this.syncComparisonsWithServer(userId)
+        .then(() => {
+          console.log("Comparisons synced successfully");
+        })
+       .catch((err) => {
+          console.error("Error syncing comparisons:", err);
+        });
       return true; // Return true since we saved locally
     }
   },
