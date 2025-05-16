@@ -78,7 +78,7 @@ export const rankingService = {
     }));
   },
 
-  async getMoviesByRanking(limit = 50, offset = 0): Promise<RatedMovie[]> {
+  async getMoviesByRanking(limit = 50, offset = 0, recentOnly = false): Promise<RatedMovie[]> {
     try {
       const comparisonStore = useComparisonStore();
       const comparisons: Comparison[] = comparisonStore.comparisons;
@@ -144,8 +144,28 @@ export const rankingService = {
         return [];
       }
 
+      // Filter for recent movies if requested
+      let filteredMovies = movies;
+      if (recentOnly) {
+        // Filter movies that have userRatedAt property and sort by most recent
+        filteredMovies = movies
+          .filter(movie => movie.userRatedAt)
+          .sort((a, b) => {
+            // Sort in descending order (newest first)
+            return new Date(b.userRatedAt).getTime() - new Date(a.userRatedAt).getTime();
+          });
+        
+        // Take only the most recent movies (e.g., last 30 days or top 50)
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        
+        filteredMovies = filteredMovies.filter(movie => 
+          new Date(movie.userRatedAt) > thirtyDaysAgo
+        );
+      }
+
       // Map ratings to movies and calculate conservative rating
-      let tempRatedMovies: RatedMovie[] = movies
+      let tempRatedMovies: RatedMovie[] = filteredMovies
         .map((movie) => {
           const movieRating = movieRatings.get(parseInt(movie.ids.trakt, 10)); // Ensure trakt ID is number
           if (movieRating) {
@@ -206,6 +226,7 @@ export const rankingService = {
 
   /**
    * Returns the next pair of movies to compare, prioritizing unranked movies and never repeating duels.
+   * Prioritizes recently watched movies when possible.
    * Uses binary search dueling for unranked movies, otherwise picks the most informative ranked pair not yet dueled.
    */
   async getNextDuelPair(): Promise<[Movie, Movie] | null> {
@@ -245,8 +266,22 @@ export const rankingService = {
       rankedIds.add(comp.winner_id);
       rankedIds.add(comp.loser_id);
     }
-    // Find unranked movies
-    const unrankedMovies = movies.filter(
+    
+    // Sort movies by recency (if userRatedAt exists)
+    const sortedMovies = [...movies].sort((a, b) => {
+      // If both have userRatedAt, sort by date (newest first)
+      if (a.userRatedAt && b.userRatedAt) {
+        return new Date(b.userRatedAt).getTime() - new Date(a.userRatedAt).getTime();
+      }
+      // If only one has userRatedAt, prioritize it
+      if (a.userRatedAt) return -1;
+      if (b.userRatedAt) return 1;
+      // Otherwise, keep original order
+      return 0;
+    });
+    
+    // Find unranked movies (prioritizing recent ones)
+    const unrankedMovies = sortedMovies.filter(
       (m) => !rankedIds.has(parseInt(m.ids.trakt, 10))
     );
 
@@ -262,38 +297,59 @@ export const rankingService = {
 
     // If any unranked movies exist, binary search duel against ranked
     if (unrankedMovies.length > 0 && rankedIds.size > 0) {
-      // Pick the first unranked movie (could randomize)
+      // Pick the first unranked movie (now prioritized by recency)
       const unranked = unrankedMovies[0];
-      // Get the current leaderboard (by rating or fallback to id order)
-      // For now, sort by number of wins - fallback if no rating system
-      const leaderboard = Array.from(rankedIds).sort(
-        (a, b) => (winCounts[b] || 0) - (winCounts[a] || 0)
-      );
-      // Binary search to find insertion point
-      let low = 0,
-        high = leaderboard.length - 1;
-      while (low <= high) {
-        const mid = Math.floor((low + high) / 2);
-        const opponentId = leaderboard[mid];
-        const pairKey = [
-          Math.min(parseInt(unranked.ids.trakt, 10), opponentId),
-          Math.max(parseInt(unranked.ids.trakt, 10), opponentId),
-        ].join("-");
-        if (!dueledPairs.has(pairKey)) {
-          const opponent = getMovieById(opponentId);
-          if (opponent) return [unranked, opponent];
+      const unrankedId = parseInt(unranked.ids.trakt, 10);
+      
+      // Sort ranked movies by recency first, then by win count
+      const leaderboard = Array.from(rankedIds).sort((a, b) => {
+        const movieA = getMovieById(a);
+        const movieB = getMovieById(b);
+        
+        // If both have userRatedAt, sort by date (newest first)
+        if (movieA?.userRatedAt && movieB?.userRatedAt) {
+          return new Date(movieB.userRatedAt).getTime() - new Date(movieA.userRatedAt).getTime();
         }
-        // Could use previous duel results to adjust low/high, but for now just try next
-        // Try left then right
-        if (Math.random() < 0.5) high = mid - 1;
-        else low = mid + 1;
+        // If only one has userRatedAt, prioritize it
+        if (movieA?.userRatedAt) return -1;
+        if (movieB?.userRatedAt) return 1;
+        
+        // Fall back to win count
+        return (winCounts[b] || 0) - (winCounts[a] || 0);
+      });
+      
+      // Try binary search positions
+      const candidatePositions = [
+        Math.floor(leaderboard.length / 2),           // Middle (ideal binary search position)
+        Math.floor(leaderboard.length * 0.75),        // Upper quartile
+        Math.floor(leaderboard.length * 0.25),        // Lower quartile
+        0,                                            // Top ranked
+        leaderboard.length - 1                        // Bottom ranked
+      ];
+      
+      // Try each candidate position
+      for (const pos of candidatePositions) {
+        if (pos >= 0 && pos < leaderboard.length) {
+          const opponentId = leaderboard[pos];
+          const pairKey = [
+            Math.min(unrankedId, opponentId),
+            Math.max(unrankedId, opponentId),
+          ].join("-");
+          
+          if (!dueledPairs.has(pairKey)) {
+            const opponent = getMovieById(opponentId);
+            if (opponent) return [unranked, opponent];
+          }
+        }
       }
-      // If couldn't find a valid pair, fall back to random ranked
+      
+      // If strategic positions failed, try any ranked movie
       for (const opponentId of leaderboard) {
         const pairKey = [
-          Math.min(parseInt(unranked.ids.trakt, 10), opponentId),
-          Math.max(parseInt(unranked.ids.trakt, 10), opponentId),
+          Math.min(unrankedId, opponentId),
+          Math.max(unrankedId, opponentId),
         ].join("-");
+        
         if (!dueledPairs.has(pairKey)) {
           const opponent = getMovieById(opponentId);
           if (opponent) return [unranked, opponent];
@@ -302,28 +358,58 @@ export const rankingService = {
     }
 
     // If all movies are ranked, pick the pair with the fewest duels or closest win counts
-    // Build a list of all possible pairs
+    // Prioritize pairs where at least one movie is recent
     let bestPair: [Movie, Movie] | null = null;
-    let minWinDiff = Infinity;
-    for (let i = 0; i < movies.length; i++) {
-      for (let j = i + 1; j < movies.length; j++) {
-        const id1 = parseInt(movies[i].ids.trakt, 10);
-        const id2 = parseInt(movies[j].ids.trakt, 10);
+    let bestScore = -Infinity;
+    
+    for (let i = 0; i < sortedMovies.length; i++) {
+      for (let j = i + 1; j < sortedMovies.length; j++) {
+        const movie1 = sortedMovies[i];
+        const movie2 = sortedMovies[j];
+        const id1 = parseInt(movie1.ids.trakt, 10);
+        const id2 = parseInt(movie2.ids.trakt, 10);
         const pairKey = [Math.min(id1, id2), Math.max(id1, id2)].join("-");
+        
         if (!dueledPairs.has(pairKey)) {
-          // Prefer pairs with close win counts
-          const diff = Math.abs((winCounts[id1] || 0) - (winCounts[id2] || 0));
-          if (diff < minWinDiff) {
-            minWinDiff = diff;
-            bestPair = [movies[i], movies[j]];
+          // Calculate score based on:
+          // 1. Recency (higher is better)
+          // 2. Win count similarity (lower diff is better)
+          let recencyScore = 0;
+          
+          // Add recency score if either movie has userRatedAt
+          if (movie1.userRatedAt) recencyScore += 100;
+          if (movie2.userRatedAt) recencyScore += 100;
+          
+          // If both have dates, add bonus for how recent they are
+          if (movie1.userRatedAt && movie2.userRatedAt) {
+            const date1 = new Date(movie1.userRatedAt).getTime();
+            const date2 = new Date(movie2.userRatedAt).getTime();
+            const mostRecent = Math.max(date1, date2);
+            const now = Date.now();
+            const daysSinceRecent = (now - mostRecent) / (1000 * 60 * 60 * 24);
+            // Higher score for more recent movies (max 50 points for movies watched today)
+            recencyScore += Math.max(0, 50 - Math.min(50, daysSinceRecent));
+          }
+          
+          // Win count similarity (negative because lower is better)
+          const winDiff = -Math.abs((winCounts[id1] || 0) - (winCounts[id2] || 0));
+          
+          // Combined score
+          const score = recencyScore + winDiff;
+          
+          if (score > bestScore) {
+            bestScore = score;
+            bestPair = [movie1, movie2];
           }
         }
       }
     }
+    
     if (bestPair) return bestPair;
 
     // If all pairs have dueled, pick two random movies (fallback)
-    const shuffled = [...movies].sort(() => Math.random() - 0.5);
+    // Still try to prioritize recent movies
+    const shuffled = [...sortedMovies].sort(() => Math.random() - 0.5);
     return [shuffled[0], shuffled[1]];
   },
 
@@ -519,8 +605,7 @@ export const rankingService = {
         recentUserComparisons = localComparisons
           .sort(
             (a, b) =>
-              new Date(b.created_at).getTime() -
-              new Date(a.created_at).getTime()
+              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
           )
           .slice(0, 10);
 
