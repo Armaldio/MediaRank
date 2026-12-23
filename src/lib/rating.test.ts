@@ -1,7 +1,7 @@
 import { rate, rating } from 'openskill'
 import { describe, expect, it } from 'vitest'
 import { nextMatch, setKey } from './pairing'
-import { isUnranked, rateLibrary, unratedPrior } from './rating'
+import { rateLibrary, unratedPrior } from './rating'
 import type { Match, Movie } from './types'
 
 const movie = (name: string, score: number | null, kind = 'movie'): Movie => ({
@@ -31,7 +31,6 @@ describe('rateLibrary', () => {
     const unrated = rateLibrary(movies, []).find((m) => m.title === 'new')!
     expect(unrated.value).toBe(8)
     expect(unrated.sigma).toBeGreaterThan(rateLibrary(movies, [])[0].sigma)
-    expect(isUnranked(unrated)).toBe(true)
   })
 
   it('falls back to the OpenSkill default when nothing is rated', () => {
@@ -56,6 +55,11 @@ describe('rateLibrary', () => {
     const movies = [movie('a', 7), movie('b', 6)]
     const upsets = [1, 2, 3].map((n) => match(['b', 'a'], n))
     expect(order(movies, upsets)).toEqual(['b', 'a'])
+  })
+
+  it('places unrated films in the middle of the ranking, not after it', () => {
+    const movies = [movie('a', 9), movie('z', 7), movie('low', 3), movie('m', null)]
+    expect(order(movies)).toEqual(['a', 'm', 'z', 'low'])
   })
 
   it('takes the median of each kind separately', () => {

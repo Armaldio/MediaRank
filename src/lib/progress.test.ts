@@ -64,12 +64,11 @@ describe('progress', () => {
     expect(activity(matches, 'week', 2, day(23)).map((b) => b.count)).toEqual([1, 3])
   })
 
-  it('reports who moved since a date, ignoring newcomers', () => {
+  it('reports who moved since a date', () => {
     const matches = [match(['c', 'a'], day(20)), match(['c', 'b'], day(21)), match(['d', 'a'], day(22))]
     const moves = movers(library, matches, rateLibrary(library, matches), 'movie', day(10))
     expect(moves[0].title.title).toBe('c')
     expect(moves[0].places).toBeGreaterThan(0)
     expect(moves.at(-1)!.places).toBeLessThan(0)
-    expect(moves.map((m) => m.title.title)).not.toContain('d')
   })
 })

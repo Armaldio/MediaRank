@@ -1,5 +1,5 @@
 import { kindOf, type Kind } from './kind'
-import { isUnranked, rateLibrary, type RankedMovie } from './rating'
+import { rateLibrary, type RankedMovie } from './rating'
 import type { Match, Movie } from './types'
 
 /** Matches from which a position is considered settled. */
@@ -44,10 +44,7 @@ export interface Move {
   valueBefore: number
 }
 
-/**
- * How the titles played since `since` moved. Positions are counted among the
- * titles of the kind that already had one, so that newcomers shift nobody.
- */
+/** How the titles of a kind played since `since` moved. */
 export function movers(
   movies: Movie[],
   matches: Match[],
@@ -56,22 +53,19 @@ export function movers(
   since: Date,
 ): Move[] {
   const earlier = matches.filter((m) => new Date(m.createdAt) < since)
-  const before = rateLibrary(movies, earlier).filter(
-    (t) => kindOf(t.id) === kind && !isUnranked(t),
+  const before = new Map(
+    rateLibrary(movies, earlier)
+      .filter((t) => kindOf(t.id) === kind)
+      .map((title, position) => [title.id, { title, position }]),
   )
-  const then = new Map(before.map((t, i) => [t.id, { position: i, title: t }]))
-  const now = ranked.filter((t) => then.has(t.id))
-  const present = new Set(now.map((t) => t.id))
-  const order = before.filter((t) => present.has(t.id))
-  const oldPosition = new Map(order.map((t, i) => [t.id, i]))
   const played = new Set(
     matches.filter((m) => new Date(m.createdAt) >= since).flatMap((m) => m.ranking),
   )
-  return now
+  return ranked
     .map((title, position) => ({
       title,
-      places: oldPosition.get(title.id)! - position,
-      valueBefore: then.get(title.id)!.title.value,
+      places: before.get(title.id)!.position - position,
+      valueBefore: before.get(title.id)!.title.value,
     }))
     .filter((move) => played.has(move.title.id) && move.places !== 0)
     .sort((a, b) => b.places - a.places)

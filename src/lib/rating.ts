@@ -103,7 +103,8 @@ export function createRater() {
     for (let i = played; i < history.length; i++) play(table, history[i])
 
     const ranked = [...table.values()].sort(
-      (a, b) => b.mu - a.mu || a.sigma - b.sigma || a.title.localeCompare(b.title),
+      // Ties go by name, so that unrated titles mix with the median ones.
+      (a, b) => b.mu - a.mu || a.title.localeCompare(b.title),
     )
     last = { movies, ids: history.map((m) => m.id), table, ranked }
     return ranked
@@ -112,6 +113,3 @@ export function createRater() {
 
 /** The whole history, from scratch. */
 export const rateLibrary = (movies: Movie[], matches: Match[]) => createRater()(movies, matches)
-
-/** A film with neither a Floppy rating nor a match has no position yet. */
-export const isUnranked = (movie: RankedMovie) => movie.score === null && movie.matches === 0
