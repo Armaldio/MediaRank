@@ -141,3 +141,36 @@ describe('profile tags', () => {
     expect(toFacts('boardgame/bgg/1', page).makers).toEqual(['G'])
   })
 })
+
+describe('series never watched', () => {
+  const entry = (item_id: string, progress: number, score: number | null = null) => ({
+    item_id,
+    score,
+    status: 1,
+    progress,
+    item: {
+      title: item_id,
+      media_type: item_id.split('/').length > 3 ? 'season' : item_id.split('/')[0],
+    },
+  })
+
+  it('leaves out series and seasons without an episode, unless rated or started', () => {
+    const kept = toMovies(
+      [
+        entry('tv/tmdb/1', 0),
+        entry('tv/tmdb/1/1', 0),
+        entry('tv/tmdb/2', 0),
+        entry('tv/tmdb/2/1', 4),
+        entry('tv/tmdb/3', 0, 8),
+        entry('game/igdb/4', 0),
+      ],
+      'https://floppy.example.com',
+    )
+    expect(kept.map((m) => m.id)).toEqual([
+      'tv/tmdb/2',
+      'season/tmdb/2/1',
+      'tv/tmdb/3',
+      'game/igdb/4',
+    ])
+  })
+})

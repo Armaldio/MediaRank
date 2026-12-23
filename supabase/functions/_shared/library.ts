@@ -8,6 +8,8 @@ export interface FloppyEntry {
   score: number | string | null
   status: number | null
   end_date?: string | null
+  /** Episodes watched, for series and seasons. */
+  progress?: number | null
   item: {
     title: string
     localized_title?: string | null
@@ -69,10 +71,29 @@ function tags({ item_id, item }: FloppyEntry) {
   }
 }
 
+/**
+ * Series and seasons Floppy calls in progress or completed without a single
+ * episode watched, some not even released. A dropped series can also read 0:
+ * its seasons then tell that it was started.
+ */
+function unwatched(entries: FloppyEntry[]) {
+  const started = new Set(
+    entries
+      .filter((e) => e.item.media_type === 'season' && e.progress)
+      .map((e) => e.item_id.slice(0, e.item_id.lastIndexOf('/'))),
+  )
+  return (e: FloppyEntry) =>
+    /^(tv|anime)\//.test(e.item_id) && e.progress === 0 && !started.has(e.item_id)
+}
+
 /** Keeps what was started or rated; watchlist entries are not rankable. */
 export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = floppyUrl) {
+  const neverWatched = unwatched(entries)
   return entries
-    .filter((e) => e.score !== null || (e.status !== null && e.status !== PLANNING))
+    .filter(
+      (e) =>
+        e.score !== null || (e.status !== null && e.status !== PLANNING && !neverWatched(e)),
+    )
     .map((e) => ({
       ...identity(e),
       year: e.item.release_datetime ? new Date(e.item.release_datetime).getUTCFullYear() : null,
