@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { people, summary } from '@/lib/describe'
+import { computed, ref, watch } from 'vue'
+import { artwork, people, summary } from '@/lib/describe'
 import type { RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
 
-defineProps<{ film: RankedMovie; details?: Details }>()
+const props = defineProps<{ film: RankedMovie; details?: Details; unavailable?: boolean }>()
 const emit = defineEmits<{ prefer: []; reject: []; open: [] }>()
 
 /** Horizontal distance, in pixels, from which a swipe counts. */
 const THRESHOLD = 90
+
+const broken = ref(false)
+const loaded = ref(false)
+const art = computed(() =>
+  broken.value ? props.film.poster : artwork(props.film, props.details, props.unavailable),
+)
+watch(art, () => (loaded.value = false))
 
 const x = ref(0)
 const dragging = ref(false)
@@ -72,11 +79,13 @@ function cancel() {
     @keydown.enter="emit('open')"
   >
     <img
-      v-if="details?.backdrop || film.poster"
+      v-if="art"
       class="swipe-art"
-      :class="{ portrait: !details?.backdrop }"
-      :src="details?.backdrop ?? film.poster!"
+      :class="{ loaded, portrait: art === film.poster }"
+      :src="art"
       alt=""
+      @load="loaded = true"
+      @error="broken = true"
     />
     <span v-if="film.score !== null" class="badge">★ {{ film.score }}</span>
     <div class="swipe-text">

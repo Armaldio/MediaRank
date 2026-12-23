@@ -12,27 +12,36 @@ export const useDetailsStore = defineStore(
   'details',
   () => {
     const cache = ref<Record<string, Entry>>({})
-    const loading = new Set<string>()
+    const loading = new Map<string, Promise<void>>()
+    /** Pages that could not be fetched, so that cards stop waiting for them. */
+    const failed = ref<Record<string, boolean>>({})
 
-    async function load(film: string) {
+    async function fetchPage(film: string) {
+      const details = await fetchDetails(film)
+      failed.value[film] = !details
+      if (!details) return
+      const entries = Object.entries({ ...cache.value, [film]: { details, at: Date.now() } })
+      cache.value = Object.fromEntries(entries.sort((a, b) => b[1].at - a[1].at).slice(0, KEPT))
+    }
+
+    /** Resolves once the page is in the cache, or has failed. */
+    function load(film: string): Promise<void> {
       const known = cache.value[film]
-      if (loading.has(film) || (known && Date.now() - known.at < FRESH_FOR)) return
-      loading.add(film)
-      try {
-        const details = await fetchDetails(film)
-        if (!details) return
-        const entries = Object.entries({ ...cache.value, [film]: { details, at: Date.now() } })
-        cache.value = Object.fromEntries(entries.sort((a, b) => b[1].at - a[1].at).slice(0, KEPT))
-      } finally {
-        loading.delete(film)
+      if (known && Date.now() - known.at < FRESH_FOR) return Promise.resolve()
+      let request = loading.get(film)
+      if (!request) {
+        request = fetchPage(film).finally(() => loading.delete(film))
+        loading.set(film, request)
       }
+      return request
     }
 
     function clear() {
       cache.value = {}
+      failed.value = {}
     }
 
-    return { cache, load, clear }
+    return { cache, failed, load, clear }
   },
   { persist: { pick: ['cache'] } },
 )

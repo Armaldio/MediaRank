@@ -28,3 +28,12 @@ export function people(title: Movie, details: Details) {
         .map((p) => p.name)
         .join(', ')
 }
+
+/**
+ * The single picture of a duel card. Nothing while the page is on its way, so
+ * that the poster is not shown only to be replaced by the backdrop.
+ */
+export function artwork(title: Movie, details?: Details, unavailable = false) {
+  if (details) return details.backdrop ?? title.poster
+  return unavailable ? title.poster : null
+}

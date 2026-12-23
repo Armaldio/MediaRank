@@ -596,6 +596,12 @@ button {
   height: 100%;
   object-fit: cover;
   object-position: center 25%;
+  opacity: 0;
+  transition: opacity 0.15s;
+
+  &.loaded {
+    opacity: 1;
+  }
 
   &.portrait {
     object-position: center 15%;

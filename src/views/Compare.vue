@@ -4,6 +4,7 @@ import FilmSheet from '@/components/FilmSheet.vue'
 import KindPicker from '@/components/KindPicker.vue'
 import RankList from '@/components/RankList.vue'
 import SwipeCard from '@/components/SwipeCard.vue'
+import { artwork } from '@/lib/describe'
 import { kindOf } from '@/lib/kind'
 import { nextMatch, setKey } from '@/lib/pairing'
 import type { Mode } from '@/lib/types'
@@ -19,6 +20,8 @@ const current = ref<string[]>([])
 /** Bumped for each match, so that a film drawn twice gets a fresh card. */
 const round = ref(0)
 const skipped = new Set<string>()
+/** The next match, drawn ahead so that its pages and pictures are ready. */
+let upcoming: string[] = []
 
 const byId = computed(() => new Map(ranking.ranked.map((m) => [m.id, m])))
 const films = computed(() => current.value.flatMap((id) => byId.value.get(id) ?? []))
@@ -28,8 +31,29 @@ watch(current, (ids) => ids.forEach((id) => void pages.load(id)))
 
 function draw() {
   round.value++
-  const next = nextMatch(ranking.visible, ranking.matches, ranking.mode, skipped)
-  current.value = next?.map((m) => m.id) ?? []
+  const ready =
+    upcoming.length === ranking.mode &&
+    upcoming.every((id) => byId.value.has(id) && kindOf(id) === ranking.kind)
+  current.value = ready ? upcoming : pickIds(ranking.visible)
+  prepare()
+}
+
+function pickIds(titles: typeof ranking.visible) {
+  return nextMatch(titles, ranking.matches, ranking.mode, skipped)?.map((m) => m.id) ?? []
+}
+
+function prepare() {
+  upcoming = pickIds(ranking.visible.filter((m) => !current.value.includes(m.id)))
+  upcoming.forEach((id) => void preload(id))
+}
+
+async function preload(id: string) {
+  await pages.load(id)
+  const film = byId.value.get(id)
+  if (!film) return
+  const src =
+    ranking.mode === 2 ? artwork(film, pages.cache[id]?.details, pages.failed[id]) : film.poster
+  if (src) new Image().src = src
 }
 
 // Keep the films on screen across background syncs unless they disappear.
@@ -78,6 +102,7 @@ function undo() {
   ranking.kind = kindOf(previous[0])
   round.value++
   current.value = previous
+  prepare()
 }
 </script>
 
@@ -98,6 +123,7 @@ function undo() {
           :key="`${round}-${film.id}`"
           :film="film"
           :details="pages.cache[film.id]?.details"
+          :unavailable="pages.failed[film.id]"
           @prefer="choose(film.id)"
           @reject="reject(film.id)"
           @open="opened = film.id"
