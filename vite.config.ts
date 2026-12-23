@@ -41,6 +41,8 @@ export default defineConfig({
       },
     }),
   ],
+  // Lets `vite preview` be reached through `tailscale serve`.
+  preview: { allowedHosts: ['.ts.net'] },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

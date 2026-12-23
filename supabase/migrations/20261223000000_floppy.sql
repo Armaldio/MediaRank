@@ -1,5 +1,6 @@
 -- Floppy replaces Trakt. The Trakt columns and the old `comparisons` table
 -- (keyed by Trakt ids) are left in place so that no data is destroyed.
+alter table public.user_preferences add column floppy_url text;
 alter table public.user_preferences add column floppy_token text;
 
 create table public.matches (

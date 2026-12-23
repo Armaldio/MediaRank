@@ -25,13 +25,13 @@ Floppy sends no CORS headers, so the browser goes through the `floppy` Edge Func
 ```sh
 supabase link --project-ref <ref>
 supabase db push
-cp supabase/functions/.env.example supabase/functions/.env   # set FLOPPY_URL
-supabase secrets set --env-file supabase/functions/.env
 supabase functions deploy floppy
 ```
 
 Build the front-end with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), then
-paste your Floppy API token in **Settings**.
+enter your Floppy URL and API token in **Settings**. Then disable new sign-ups in Supabase: any account
+can make the function call an address of its choice. Optional server settings are listed in
+`supabase/functions/.env.example`.
 
 ## Develop
 

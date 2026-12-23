@@ -83,6 +83,7 @@ export type Database = {
         Row: {
           created_at: string
           floppy_token: string | null
+          floppy_url: string | null
           id: string
           last_sync_date: string | null
           theme: string
@@ -97,6 +98,7 @@ export type Database = {
         Insert: {
           created_at?: string
           floppy_token?: string | null
+          floppy_url?: string | null
           id?: string
           last_sync_date?: string | null
           theme?: string
@@ -111,6 +113,7 @@ export type Database = {
         Update: {
           created_at?: string
           floppy_token?: string | null
+          floppy_url?: string | null
           id?: string
           last_sync_date?: string | null
           theme?: string

@@ -24,13 +24,13 @@ jobs:
     steps:
       - name: Check settings
         run: |
-          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD PROJECT_REF FLOPPY_URL; do
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD PROJECT_REF; do
             [ -n "${!name}" ] || { echo "::error::Missing secret for $name"; exit 1; }
           done
       - uses: actions/checkout@v4
       # Runs from the public internet, as Supabase does.
       - name: Check Floppy
-        if: env.FLOPPY_TOKEN != ''
+        if: env.FLOPPY_TOKEN != '' && env.FLOPPY_URL != ''
         run: scripts/check-floppy.sh
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -40,5 +40,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec supabase link --project-ref "$PROJECT_REF"
       - run: yes | pnpm exec supabase db push
-      - run: pnpm exec supabase secrets set "FLOPPY_URL=$FLOPPY_URL" --project-ref "$PROJECT_REF"
+      - if: env.FLOPPY_URL != ''
+        run: pnpm exec supabase secrets set "FLOPPY_URL=$FLOPPY_URL" --project-ref "$PROJECT_REF"
       - run: pnpm exec supabase functions deploy floppy --project-ref "$PROJECT_REF"

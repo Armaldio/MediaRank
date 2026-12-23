@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { floppyMessages } from '@/services/floppy'
 import { supabase } from '@/services/supabase'
 import { useAuthStore } from '@/stores/auth'
@@ -7,6 +7,7 @@ import { useRankingStore } from '@/stores/ranking'
 
 const auth = useAuthStore()
 const ranking = useRankingStore()
+const url = ref('')
 const token = ref('')
 const saving = ref(false)
 const failure = ref('')
@@ -15,12 +16,17 @@ const connected = computed(
   () => ranking.syncedAt !== null && !['not_connected', 'bad_token'].includes(ranking.error ?? ''),
 )
 
-async function saveToken(value: string | null) {
+onMounted(async () => {
+  const { data } = await supabase.from('user_preferences').select('floppy_url').maybeSingle()
+  url.value ||= data?.floppy_url ?? ''
+})
+
+async function save(changes: { floppy_url?: string | null; floppy_token?: string | null }) {
   saving.value = true
   failure.value = ''
   const { error } = await supabase
     .from('user_preferences')
-    .upsert({ user_id: auth.user!.id, floppy_token: value }, { onConflict: 'user_id' })
+    .upsert({ user_id: auth.user!.id, ...changes }, { onConflict: 'user_id' })
   saving.value = false
   if (error) {
     failure.value = 'Could not save'
@@ -30,10 +36,17 @@ async function saveToken(value: string | null) {
   await ranking.sync({ force: true })
 }
 
+/** An empty token keeps the saved one. */
+function connect() {
+  const value = token.value.trim()
+  void save({ floppy_url: url.value.trim() || null, ...(value && { floppy_token: value }) })
+}
+
 function disconnect() {
   ranking.syncedAt = null
   ranking.movies = []
-  void saveToken(null)
+  url.value = ''
+  void save({ floppy_url: null, floppy_token: null })
 }
 
 function exportCsv() {
@@ -54,7 +67,15 @@ function exportCsv() {
   <section class="stack">
     <div class="panel">
       <h2>Floppy</h2>
-      <form class="stack" @submit.prevent="saveToken(token.trim())">
+      <form class="stack" @submit.prevent="connect">
+        <input
+          v-model="url"
+          class="input"
+          type="url"
+          autocapitalize="off"
+          placeholder="https://floppy.example.com"
+          aria-label="Floppy URL"
+        />
         <input
           v-model="token"
           class="input"
@@ -62,10 +83,10 @@ function exportCsv() {
           autocomplete="off"
           :placeholder="connected ? 'New API token' : 'API token'"
           aria-label="Floppy API token"
-          required
+          :required="!connected"
         />
-        <button class="button" :disabled="saving || !token.trim()">
-          {{ connected ? 'Replace token' : 'Connect' }}
+        <button class="button" :disabled="saving || (!connected && !token.trim())">
+          {{ connected ? 'Save' : 'Connect' }}
         </button>
       </form>
       <p v-if="failure || ranking.error" role="alert">
