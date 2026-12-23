@@ -8,7 +8,7 @@ import { detailPath, toDetails, toMovies } from '../_shared/library.ts'
 import { checkFloppyUrl, isPrivateAddress } from '../_shared/url.ts'
 
 /** Bump when the mapping changes, so that devices download the library again. */
-const FORMAT = 3
+const FORMAT = 4
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {

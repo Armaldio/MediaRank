@@ -8,7 +8,6 @@ export interface FloppyEntry {
   score: number | string | null
   status: number | null
   end_date?: string | null
-  progressed_at?: string | null
   item: {
     title: string
     localized_title?: string | null
@@ -67,7 +66,8 @@ export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = 
       year: e.item.release_datetime ? new Date(e.item.release_datetime).getUTCFullYear() : null,
       poster: posterUrl(e.item.image, floppyUrl, publicUrl),
       score: e.score === null ? null : Number(e.score),
-      watchedAt: e.end_date ?? e.progressed_at ?? null,
+      // Not progressed_at, which can be the day of an import.
+      watchedAt: e.end_date ?? null,
     }))
 }
 

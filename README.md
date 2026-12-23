@@ -22,6 +22,9 @@ each have their own ranking. Single episodes and the watchlist are left out.
 The **Progress** tab shows, per type: the share of titles compared and settled (5 matches or more),
 matches per day or week, and who moved in the last 7 days.
 
+Matches start with what you finished recently and with what may still reach the top; opponents are
+of similar strength. The recency bonus halves every 180 days, and fades as a title plays.
+
 Unrated titles are ranked from the start, among those you gave your median rating. A film added or re-rated in Floppy is picked
 up at the next sync (app start, return to the app, or **Sync now**).
 

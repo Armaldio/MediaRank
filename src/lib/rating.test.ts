@@ -1,6 +1,6 @@
 import { rate, rating } from 'openskill'
 import { describe, expect, it } from 'vitest'
-import { nextMatch, setKey } from './pairing'
+import { nextMatch, priority, setKey } from './pairing'
 import { rateLibrary, unratedPrior } from './rating'
 import type { Match, Movie } from './types'
 
@@ -97,6 +97,33 @@ describe('nextMatch', () => {
       const set = nextMatch(three, played, 2, skipped)!
       expect(setKey(set.map((m) => m.id))).toBe(setKey([three[1].id, three[2].id]))
     }
+  })
+
+  it('starts with what was finished recently, then what can reach the top', () => {
+    const now = Date.parse('2026-12-23')
+    const seen = (name: string, score: number, watchedAt: string | null) => ({
+      ...movie(name, score),
+      watchedAt,
+    })
+    // Twelve old titles rated low, and twelve low ones finished last week.
+    const many = (prefix: string, score: number, date: string | null) =>
+      Array.from({ length: 12 }, (_, i) => seen(`${prefix}${i}`, score, date))
+    const titles = rateLibrary(
+      [...many('old', 6, '2020-01-01'), ...many('new', 6, '2026-12-16')],
+      [],
+    )
+    const best = rateLibrary([...many('top', 9, null), ...many('flop', 2, null)], [])
+    for (let i = 0; i < 20; i++) {
+      const recent = nextMatch(titles, [], 2, new Set(), Math.random, now)!
+      expect(recent.every((m) => m.title.startsWith('new'))).toBe(true)
+      const high = nextMatch(best, [], 2, new Set(), Math.random, now)!
+      expect(high.every((m) => m.title.startsWith('top'))).toBe(true)
+    }
+  })
+
+  it('wants a title less once it has played', () => {
+    const [title] = library
+    expect(priority({ ...title, matches: 3 }, 0)).toBeLessThan(priority(title, 0))
   })
 
   it('returns null when the library is too small', () => {

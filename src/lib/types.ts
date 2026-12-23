@@ -7,6 +7,7 @@ export interface Movie {
   poster: string | null
   /** Floppy rating on its 0–10 scale, or null when the film is not rated. */
   score: number | null
+  /** When it was last finished, when Floppy knows. */
   watchedAt: string | null
 }
 
