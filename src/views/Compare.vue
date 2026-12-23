@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import FilmSheet from '@/components/FilmSheet.vue'
 import Poster from '@/components/Poster.vue'
+import SwipeCard from '@/components/SwipeCard.vue'
 import { nextMatch, setKey } from '@/lib/pairing'
 import type { Mode } from '@/lib/types'
 import { floppyMessages } from '@/services/floppy'
+import { useDetailsStore } from '@/stores/details'
 import { useRankingStore } from '@/stores/ranking'
 
 const ranking = useRankingStore()
+const pages = useDetailsStore()
+/** Film whose full page is open. */
+const opened = ref<string | null>(null)
 const current = ref<string[]>([])
+/** Bumped for each match, so that a film drawn twice gets a fresh card. */
+const round = ref(0)
 /** Ids tapped so far, best first (top 3 only). */
 const picks = ref<string[]>([])
 const skipped = new Set<string>()
@@ -15,7 +23,11 @@ const skipped = new Set<string>()
 const byId = computed(() => new Map(ranking.ranked.map((m) => [m.id, m])))
 const films = computed(() => current.value.flatMap((id) => byId.value.get(id) ?? []))
 
+// Load the pages of the films on screen.
+watch(current, (ids) => ids.forEach((id) => void pages.load(id)))
+
 function draw() {
+  round.value++
   picks.value = []
   const next = nextMatch(ranking.ranked, ranking.matches, ranking.mode, skipped)
   current.value = next?.map((m) => m.id) ?? []
@@ -47,6 +59,18 @@ function choose(id: string) {
   }
 }
 
+/** Swiping a card away means the other film wins. */
+function reject(id: string) {
+  const other = current.value.find((c) => c !== id)
+  if (other) choose(other)
+}
+
+function chooseFromSheet() {
+  const id = opened.value
+  opened.value = null
+  if (id) choose(id)
+}
+
 function skip() {
   skipped.add(setKey(current.value))
   draw()
@@ -57,6 +81,7 @@ function undo() {
   if (!previous) return
   picks.value = []
   ranking.mode = previous.length as Mode
+  round.value++
   current.value = previous
 }
 </script>
@@ -69,23 +94,33 @@ function undo() {
     </div>
 
     <template v-if="films.length === ranking.mode">
-      <div class="cards" :class="`cards-${ranking.mode}`">
-        <button
+      <div v-if="ranking.mode === 2" class="deck">
+        <SwipeCard
           v-for="film in films"
-          :key="film.id"
-          class="card"
-          :class="{ picked: picks.includes(film.id) }"
-          @click="choose(film.id)"
-        >
-          <span class="card-art">
-            <Poster :src="film.poster" :title="film.title" />
-            <span v-if="picks.includes(film.id)" class="place">{{
-              picks.indexOf(film.id) + 1
-            }}</span>
-          </span>
-          <span class="card-title">{{ film.title }}</span>
-          <span class="muted">{{ film.year }}</span>
-        </button>
+          :key="`${round}-${film.id}`"
+          :film="film"
+          :details="pages.cache[film.id]?.details"
+          @prefer="choose(film.id)"
+          @reject="reject(film.id)"
+          @open="opened = film.id"
+        />
+      </div>
+      <div v-else class="cards cards-3">
+        <div v-for="film in films" :key="film.id" class="slot">
+          <button class="card" :class="{ picked: picks.includes(film.id) }" @click="choose(film.id)">
+            <span class="card-art">
+              <Poster :src="film.poster" :title="film.title" />
+              <span v-if="picks.includes(film.id)" class="place">{{
+                picks.indexOf(film.id) + 1
+              }}</span>
+            </span>
+            <span class="card-title">{{ film.title }}</span>
+            <span class="muted">{{ film.year }}</span>
+          </button>
+          <button class="info-button" :aria-label="`About ${film.title}`" @click="opened = film.id">
+            i
+          </button>
+        </div>
       </div>
       <div class="actions">
         <button class="button ghost" :disabled="!ranking.undoable.length" @click="undo">Undo</button>
@@ -103,5 +138,14 @@ function undo() {
         <button class="button" @click="ranking.sync({ force: true })">Retry</button>
       </template>
     </div>
+    <FilmSheet
+      v-if="opened && byId.has(opened)"
+      :key="opened"
+      :film="byId.get(opened)!"
+      :details="pages.cache[opened]?.details"
+      :choosable="ranking.mode === 2"
+      @close="opened = null"
+      @choose="chooseFromSheet"
+    />
   </section>
 </template>

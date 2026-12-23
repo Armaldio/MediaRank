@@ -41,3 +41,41 @@ export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = 
       watchedAt: e.end_date ?? e.progressed_at ?? null,
     }))
 }
+
+type Raw = Record<string, any>
+
+const names = (people: Raw[]) => [...new Set(people.map((p) => String(p.name)))]
+
+/** Everything that helps to remember a film, from Floppy's detail page. */
+export function toDetails(data: Raw, floppyUrl: string, publicUrl = floppyUrl) {
+  const info: Raw = data.details ?? {}
+  const crew: Raw[] = data.crew ?? []
+  const plays: Raw[] = data.consumptions ?? []
+  const image = (value: string | null) => posterUrl(value, floppyUrl, publicUrl)
+  return {
+    synopsis: (data.synopsis || '') as string,
+    genres: (data.genres ?? []) as string[],
+    backdrop: image(data.backdrop),
+    runtime: (info.runtime ?? null) as string | null,
+    releaseDate: (info.release_date ?? null) as string | null,
+    country: (info.country ?? null) as string | null,
+    languages: (info.languages ?? []) as string[],
+    certification: (info.certification || null) as string | null,
+    studios: (info.studios ?? []) as string[],
+    collection: (Object.keys(data.related ?? {}).find((k) => /collection/i.test(k)) ?? null) as
+      | string
+      | null,
+    publicScore: data.score == null ? null : Number(data.score),
+    directors: names(crew.filter((p) => p.role === 'Director')),
+    writers: names(crew.filter((p) => p.department === 'Writing')),
+    cast: ((data.cast ?? []) as Raw[]).slice(0, 12).map((p) => ({
+      name: String(p.name),
+      role: (p.role || '') as string,
+      image: image(p.image),
+    })),
+    watched: plays.flatMap((p) => (p.end_date ? [String(p.end_date)] : [])).sort(),
+    notes: plays.flatMap((p) => (p.notes ? [String(p.notes)] : [])),
+  }
+}
+
+export type Details = ReturnType<typeof toDetails>

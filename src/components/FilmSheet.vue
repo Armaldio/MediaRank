@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import Poster from './Poster.vue'
+import type { RankedMovie } from '@/lib/rating'
+import type { Details } from '@/services/floppy'
+
+const props = defineProps<{ film: RankedMovie; details?: Details; choosable?: boolean }>()
+const emit = defineEmits<{ close: []; choose: [] }>()
+const dialog = ref<HTMLDialogElement>()
+onMounted(() => dialog.value?.showModal())
+
+const date = (value: string) => new Date(value).toLocaleDateString()
+
+const facts = computed(() => {
+  const d = props.details
+  if (!d) return []
+  return [
+    ['Watched', d.watched.map(date).join(', ')],
+    ['Director', d.directors.join(', ')],
+    ['Writer', d.writers.join(', ')],
+    ['Released', d.releaseDate ? date(d.releaseDate) : ''],
+    ['Country', d.country ?? ''],
+    ['Language', d.languages.join(', ')],
+    ['Studios', d.studios.join(', ')],
+    ['Collection', d.collection ?? ''],
+    ['Rated', d.certification ?? ''],
+    ['TMDB', d.publicScore === null ? '' : String(d.publicScore)],
+  ].filter(([, value]) => value)
+})
+</script>
+
+<template>
+  <dialog ref="dialog" class="sheet" @close="emit('close')">
+    <div class="sheet-body">
+      <img v-if="details?.backdrop" class="sheet-back" :src="details.backdrop" alt="" />
+      <header class="sheet-head">
+        <div class="sheet-poster"><Poster :src="film.poster" :title="film.title" /></div>
+        <div>
+          <h2>{{ film.title }}</h2>
+          <p class="muted">
+            {{
+              [film.year, details?.runtime, film.score !== null && `★ ${film.score}`]
+                .filter(Boolean)
+                .join(' · ')
+            }}
+          </p>
+          <p class="genres">{{ details?.genres.join(' · ') }}</p>
+        </div>
+      </header>
+      <template v-if="details">
+        <blockquote v-for="note in details.notes" :key="note">{{ note }}</blockquote>
+        <p>{{ details.synopsis }}</p>
+        <ul v-if="details.cast.length" class="cast">
+          <li v-for="person in details.cast" :key="person.name">
+            <div class="cast-photo"><Poster :src="person.image" :title="person.name" /></div>
+            <span>{{ person.name }}</span>
+            <span class="muted">{{ person.role }}</span>
+          </li>
+        </ul>
+        <dl class="facts">
+          <template v-for="[label, value] in facts" :key="label">
+            <dt>{{ label }}</dt>
+            <dd>{{ value }}</dd>
+          </template>
+        </dl>
+      </template>
+    </div>
+    <footer class="actions">
+      <button class="button ghost" @click="dialog?.close()">Close</button>
+      <button v-if="choosable" class="button" @click="emit('choose')">Choose</button>
+    </footer>
+  </dialog>
+</template>

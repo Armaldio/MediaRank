@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toMovies, type FloppyEntry } from '../../supabase/functions/_shared/library'
+import { toDetails, toMovies, type FloppyEntry } from '../../supabase/functions/_shared/library'
 
 const entry = (over: Partial<FloppyEntry> & { image?: string } = {}): FloppyEntry => ({
   item_id: 'movie/tmdb/1',
@@ -32,5 +32,31 @@ describe('toMovies', () => {
     expect(toMovies([entry({ image: 'data:image/svg+xml;base64,AA' })], 'http://f')[0].poster).toBe(
       null,
     )
+  })
+})
+
+describe('toDetails', () => {
+  it('keeps what helps to remember a film', () => {
+    const details = toDetails(
+      {
+        synopsis: 'A hacker.',
+        genres: ['Action'],
+        details: { runtime: '2h 16m' },
+        crew: [
+          { name: 'Lana', role: 'Director', department: 'Directing' },
+          { name: 'Lana', role: 'Writer', department: 'Writing' },
+        ],
+        consumptions: [{ end_date: '2020-05-01T00:00:00Z', notes: 'Great' }, { notes: '' }],
+      },
+      'http://f',
+    )
+    expect(details.directors).toEqual(['Lana'])
+    expect(details.writers).toEqual(['Lana'])
+    expect(details.watched).toEqual(['2020-05-01T00:00:00Z'])
+    expect(details.notes).toEqual(['Great'])
+  })
+
+  it('tolerates a sparse answer', () => {
+    expect(toDetails({}, 'http://f').cast).toEqual([])
   })
 })

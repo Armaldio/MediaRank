@@ -5,6 +5,7 @@ import type { Match, Mode, Movie } from '@/lib/types'
 import { uuid } from '@/lib/uuid'
 import { fetchLibrary, type FloppyError } from '@/services/floppy'
 import { supabase } from '@/services/supabase'
+import { useDetailsStore } from './details'
 
 const STALE_AFTER = 5 * 60_000
 /** Supabase returns at most this many rows per request. */
@@ -30,6 +31,7 @@ export const useRankingStore = defineStore(
     const ranked = computed(() => rateLibrary(movies.value, matches.value))
 
     function reset(userId: string | null) {
+      useDetailsStore().clear()
       owner.value = userId
       movies.value = []
       matches.value = []

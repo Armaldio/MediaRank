@@ -3,10 +3,12 @@
 // own row; FLOPPY_URL is the server-wide default address.
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import { corsHeaders } from '../_shared/cors.ts'
-import { toMovies, type FloppyEntry } from '../_shared/library.ts'
+import { toDetails, toMovies, type FloppyEntry } from '../_shared/library.ts'
 import { checkFloppyUrl, isPrivateAddress } from '../_shared/url.ts'
 
 const PAGE_SIZE = 100
+/** `item_id` of a film; nothing else may end up in the requested path. */
+const FILM_ID = /^movie\/[a-z]+\/[A-Za-z0-9-]+$/
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -59,17 +61,26 @@ Deno.serve(async (req: Request) => {
   }
   if (!floppyUrl || !publicUrl) return reply({ error: 'not_configured' })
 
+  const { film } = await req.json().catch(() => ({}))
+  if (film !== undefined && !(typeof film === 'string' && FILM_ID.test(film))) {
+    return reply({ error: 'bad_request' }, 400)
+  }
+  const get = (path: string) =>
+    fetch(`${floppyUrl}/api/v1/media/${path}`, {
+      headers: { 'X-API-Key': preferences.floppy_token! },
+      redirect: 'error',
+      signal: AbortSignal.timeout(20_000),
+    })
+
   try {
+    if (film) {
+      const response = await get(`${film}/`)
+      if (!response.ok) return reply({ error: 'unreachable' })
+      return reply({ details: toDetails(await response.json(), floppyUrl, publicUrl) })
+    }
     const entries: FloppyEntry[] = []
     for (let more = true; more; ) {
-      const response = await fetch(
-        `${floppyUrl}/api/v1/media/movie/?limit=${PAGE_SIZE}&offset=${entries.length}`,
-        {
-          headers: { 'X-API-Key': preferences.floppy_token },
-          redirect: 'error',
-          signal: AbortSignal.timeout(20_000),
-        },
-      )
+      const response = await get(`movie/?limit=${PAGE_SIZE}&offset=${entries.length}`)
       if (response.status === 401 || response.status === 403) return reply({ error: 'bad_token' })
       if (!response.ok) return reply({ error: 'unreachable' })
       const page = await response.json()
