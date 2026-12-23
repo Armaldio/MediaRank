@@ -1,7 +1,7 @@
 import type { FloppyEntry } from './library.ts'
 
-/** Floppy's library types that are ranked. Anime entries are series. */
-const TYPES = ['movie', 'tv', 'anime', 'game']
+/** Floppy's library types that are ranked: everything but single episodes. */
+const TYPES = ['movie', 'tv', 'anime', 'season', 'game', 'boardgame', 'book', 'manga', 'comic']
 const PAGE_SIZE = 100
 /** Parallel requests: faster, without flooding a small server. */
 const CONCURRENCY = 4

@@ -6,14 +6,7 @@ const ranking = useRankingStore()
 </script>
 
 <template>
-  <div v-if="ranking.kinds.length > 1" class="segmented pills" role="group" aria-label="Type">
-    <button
-      v-for="kind in ranking.kinds"
-      :key="kind"
-      :aria-pressed="ranking.kind === kind"
-      @click="ranking.kind = kind"
-    >
-      {{ kindLabels[kind] }}
-    </button>
-  </div>
+  <select v-if="ranking.kinds.length > 1" v-model="ranking.kind" class="kinds" aria-label="Type">
+    <option v-for="kind in ranking.kinds" :key="kind" :value="kind">{{ kindLabels[kind] }}</option>
+  </select>
 </template>

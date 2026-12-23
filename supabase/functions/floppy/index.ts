@@ -4,13 +4,11 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0'
 import { corsHeaders } from '../_shared/cors.ts'
 import { fetchEntries, FloppyHttpError } from '../_shared/fetch.ts'
-import { toDetails, toMovies } from '../_shared/library.ts'
+import { detailPath, toDetails, toMovies } from '../_shared/library.ts'
 import { checkFloppyUrl, isPrivateAddress } from '../_shared/url.ts'
 
 /** Bump when the mapping changes, so that devices download the library again. */
-const FORMAT = 2
-/** `item_id` of a title; nothing else may end up in the requested path. */
-const ITEM_ID = /^(movie|tv|game)\/[a-z]+\/[A-Za-z0-9-]+$/
+const FORMAT = 3
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -64,7 +62,8 @@ Deno.serve(async (req: Request) => {
   if (!floppyUrl || !publicUrl) return reply({ error: 'not_configured' })
 
   const { film, since } = await req.json().catch(() => ({}))
-  if (film !== undefined && !(typeof film === 'string' && ITEM_ID.test(film))) {
+  const path = detailPath(film)
+  if (film !== undefined && !path) {
     return reply({ error: 'bad_request' }, 400)
   }
   const get = (path: string) =>
@@ -75,8 +74,8 @@ Deno.serve(async (req: Request) => {
     })
 
   try {
-    if (film) {
-      const response = await get(`${film}/`)
+    if (path) {
+      const response = await get(path)
       if (!response.ok) return reply({ error: 'unreachable' })
       return reply({ details: toDetails(await response.json(), floppyUrl, publicUrl) })
     }

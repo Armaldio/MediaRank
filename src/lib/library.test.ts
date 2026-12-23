@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fetchEntries } from '../../supabase/functions/_shared/fetch'
-import { toDetails, toMovies, type FloppyEntry } from '../../supabase/functions/_shared/library'
+import { toDetails, toMovies, type FloppyEntry, detailPath } from '../../supabase/functions/_shared/library'
 
 const entry = (over: Partial<FloppyEntry> & { image?: string } = {}): FloppyEntry => ({
   item_id: 'movie/tmdb/1',
@@ -76,9 +76,38 @@ describe('fetchEntries', () => {
         results: ids.slice(0, total - offset).map((item_id) => entry({ item_id })),
       })
     })
+    const single = ['tv', 'season', 'game', 'boardgame', 'book', 'manga', 'comic']
     expect(entries.map((e) => e.item_id).sort()).toEqual(
-      ['game-0', 'movie-0', 'movie-1', 'movie-2', 'movie-3', 'movie-4', 'tv-0'].sort(),
+      [...[0, 1, 2, 3, 4].map((n) => `movie-${n}`), ...single.map((type) => `${type}-0`)].sort(),
     )
-    expect(asked).toHaveLength(6)
+    // Nine first pages, then two more of films; never the episodes.
+    expect(asked).toHaveLength(11)
+    expect(asked.some((path) => path.startsWith('episode'))).toBe(false)
+  })
+})
+
+describe('seasons', () => {
+  const season = (n: number) => ({
+    item_id: `tv/tmdb/1396/${n}`,
+    score: 8,
+    status: 3,
+    item: { title: 'Breaking Bad', media_type: 'season', season_number: n },
+  })
+
+  it('are told apart from their series', () => {
+    const [two, specials] = toMovies([season(2), season(0)], 'https://floppy.test')
+    expect([two.id, two.title]).toEqual(['season/tmdb/1396/2', 'Breaking Bad · Season 2'])
+    expect(specials.title).toBe('Breaking Bad · Specials')
+  })
+
+  it('are asked to Floppy under their series', () => {
+    expect(detailPath('season/tmdb/1396/2')).toBe('tv/tmdb/1396/2/')
+    expect(detailPath('boardgame/bgg/48979')).toBe('boardgame/bgg/48979/')
+  })
+
+  it('leave no room for another path', () => {
+    for (const id of ['season/tmdb/1396', 'movie/tmdb/1/2', 'movie/../x', 'episode/tmdb/1', 4]) {
+      expect(detailPath(id)).toBeNull()
+    }
   })
 })

@@ -16,6 +16,9 @@ rebuilds them from the Floppy ratings and the match history.
 A duel is a two-player match. In a top 3 you drag the three films into order, then validate: it is
 rated as a single three-player match (Plackett-Luce, the OpenSkill default).
 
+Films, series (anime included), seasons, games, board games and books (manga and comics included)
+each have their own ranking. Single episodes and the watchlist are left out.
+
 Unrated films are listed apart until their first match. A film added or re-rated in Floppy is picked
 up at the next sync (app start, return to the app, or **Sync now**).
 

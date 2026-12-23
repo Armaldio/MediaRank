@@ -14,6 +14,8 @@ export interface FloppyEntry {
     localized_title?: string | null
     image?: string | null
     release_datetime?: string | null
+    media_type?: string
+    season_number?: number | null
   }
 }
 
@@ -32,13 +34,36 @@ function posterUrl(image: string | null | undefined, floppyUrl: string, publicUr
   return url.href
 }
 
+/** `item_id` of a title, as the app knows it; nothing else may end up in a requested path. */
+const TITLE_ID =
+  /^((movie|tv|game|boardgame|book|manga|comic)\/[a-z]+\/[A-Za-z0-9-]+|season\/[a-z]+\/[A-Za-z0-9-]+\/\d+)$/
+
+/** Floppy's detail page of a title, or null when the id is not one. */
+export function detailPath(id: unknown) {
+  if (typeof id !== 'string' || !TITLE_ID.test(id)) return null
+  return `${id.replace(/^season\//, 'tv/')}/`
+}
+
+/**
+ * Floppy files a season under its series (`tv/tmdb/1396/2`, titled like the
+ * series). The app ranks seasons apart, so they get their own prefix and name.
+ */
+function identity(e: FloppyEntry) {
+  const title = e.item.localized_title || e.item.title
+  if (e.item.media_type !== 'season') return { id: e.item_id, title }
+  const n = e.item.season_number
+  return {
+    id: e.item_id.replace(/^tv\//, 'season/'),
+    title: `${title} · ${n === 0 ? 'Specials' : `Season ${n}`}`,
+  }
+}
+
 /** Keeps what was started or rated; watchlist entries are not rankable. */
 export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = floppyUrl) {
   return entries
     .filter((e) => e.score !== null || (e.status !== null && e.status !== PLANNING))
     .map((e) => ({
-      id: e.item_id,
-      title: e.item.localized_title || e.item.title,
+      ...identity(e),
       year: e.item.release_datetime ? new Date(e.item.release_datetime).getUTCFullYear() : null,
       poster: posterUrl(e.item.image, floppyUrl, publicUrl),
       score: e.score === null ? null : Number(e.score),
@@ -62,7 +87,9 @@ export function toDetails(data: Raw, floppyUrl: string, publicUrl = floppyUrl) {
     genres: (data.genres ?? []) as string[],
     backdrop: image(data.backdrop),
     runtime: (info.runtime ?? null) as string | null,
-    releaseDate: (info.release_date ?? info.first_air_date ?? null) as string | null,
+    releaseDate: (info.release_date ?? info.first_air_date ?? info.start_date ?? null) as
+      | string
+      | null,
     country: (info.country ?? null) as string | null,
     languages: (info.languages ?? []) as string[],
     certification: (info.certification || null) as string | null,
@@ -78,9 +105,17 @@ export function toDetails(data: Raw, floppyUrl: string, publicUrl = floppyUrl) {
       .filter(Boolean),
     themes: (info.themes ?? []) as string[],
     hoursToBeat: played ? Math.round(played / 3600) : null,
+    // Board games
+    players: info.players?.length ? [...new Set(info.players as string[])].join('–') : null,
+    playtime: (info.playtime || null) as number | null,
+    designers: (info.designers ?? []) as string[],
+    publishers: ([info.publishers ?? []].flat() as string[]).filter(Boolean),
+    // Manga
+    chapters: (info.number_of_chapters ?? null) as number | null,
     collection: (Object.keys(data.related ?? {}).find((k) => /collection|saga/i.test(k)) ??
       null) as string | null,
-    publicScore: data.score == null ? null : Number(data.score),
+    // Floppy sends 0 when nobody has voted.
+    publicScore: data.score ? Number(data.score) : null,
     directors: names(crew.filter((p) => p.role === 'Director')).slice(0, 4),
     writers: names(crew.filter((p) => p.department === 'Writing')).slice(0, 6),
     cast: ((data.cast ?? []) as Raw[]).slice(0, 12).map((p) => ({

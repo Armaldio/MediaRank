@@ -391,8 +391,9 @@ button {
 }
 
 .stats {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
 
   dt {
     color: var(--muted);
@@ -551,7 +552,20 @@ button {
   }
 }
 
-.toolbar .pills {
+.kinds {
+  appearance: none;
+  min-height: 44px;
+  padding: 0 38px 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 14px center / 16px;
+  color: var(--text);
+  font: 600 0.9rem 'Inter Variable', system-ui, sans-serif;
+}
+
+.toolbar .kinds {
   align-self: center;
 }
 
