@@ -42,7 +42,19 @@ export default defineConfig({
     }),
   ],
   // Lets `vite preview` be reached through `tailscale serve`.
-  preview: { allowedHosts: ['.ts.net'] },
+  preview: {
+    allowedHosts: ['.ts.net'],
+    // Optional: serve Supabase from the app's own origin, so that a local stack
+    // can stay bound to localhost.
+    proxy: process.env.SUPABASE_PROXY
+      ? Object.fromEntries(
+          ['/auth/v1', '/rest/v1', '/functions/v1'].map((path) => [
+            path,
+            process.env.SUPABASE_PROXY!,
+          ]),
+        )
+      : undefined,
+  },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

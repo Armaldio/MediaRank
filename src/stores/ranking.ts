@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { rateLibrary } from '@/lib/rating'
 import type { Match, Mode, Movie } from '@/lib/types'
+import { uuid } from '@/lib/uuid'
 import { fetchLibrary, type FloppyError } from '@/services/floppy'
 import { supabase } from '@/services/supabase'
 
@@ -136,7 +137,7 @@ export const useRankingStore = defineStore(
     }
 
     function record(ranking: string[]) {
-      const match = { id: crypto.randomUUID(), ranking, createdAt: new Date().toISOString() }
+      const match = { id: uuid(), ranking, createdAt: new Date().toISOString() }
       matches.value = [...matches.value, match]
       pending.value.push(match.id)
       undoable.value.push(match.id)
