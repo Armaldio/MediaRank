@@ -15,6 +15,8 @@ export interface Movie {
 export interface Match {
   id: string
   ranking: string[]
+  /** Both titles are level: the order of `ranking` then means nothing. */
+  tie?: boolean
   createdAt: string
 }
 

@@ -66,7 +66,10 @@ function play(table: Map<string, RankedMovie>, match: Match) {
   // Films that left the library are dropped; the others keep their order.
   const players = match.ranking.flatMap((id) => table.get(id) ?? [])
   if (players.length < 2) return
-  const results = rate(players.map((p) => [rating({ mu: p.mu, sigma: p.sigma })]))
+  const results = rate(
+    players.map((p) => [rating({ mu: p.mu, sigma: p.sigma })]),
+    match.tie ? { rank: players.map(() => 1) } : undefined,
+  )
   players.forEach((player, i) => {
     const [{ mu, sigma }] = results[i]
     table.set(player.id, {

@@ -72,6 +72,12 @@ function choose(id: string) {
   draw()
 }
 
+/** Duel: neither film beats the other. */
+function tie() {
+  ranking.record([...current.value], true)
+  draw()
+}
+
 /** Top 3: the list, as ordered by the user, is one three-player match. */
 function validate() {
   ranking.record([...current.value])
@@ -144,6 +150,9 @@ function undo() {
         </button>
         <button v-if="ranking.mode === 3" class="button validate" @click="validate">
           Validate
+        </button>
+        <button v-else class="round" aria-label="Tie" @click="tie">
+          <svg viewBox="0 0 24 24"><path d="M6 9h12M6 15h12" /></svg>
         </button>
         <button class="round" aria-label="Skip" @click="skip">
           <svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>

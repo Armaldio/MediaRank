@@ -94,6 +94,7 @@ export const useRankingStore = defineStore(
             id: m.id,
             user_id: userId,
             ranking: m.ranking,
+            tie: m.tie ?? false,
             created_at: m.createdAt,
           })),
           { onConflict: 'id', ignoreDuplicates: true },
@@ -121,12 +122,14 @@ export const useRankingStore = defineStore(
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase
           .from('matches')
-          .select('id, ranking, created_at')
+          .select('id, ranking, tie, created_at')
           .order('created_at')
           .order('id')
           .range(from, from + PAGE - 1)
         if (error) throw error
-        remote.push(...data.map((m) => ({ id: m.id, ranking: m.ranking, createdAt: m.created_at })))
+        remote.push(
+          ...data.map(({ created_at: createdAt, ...m }) => ({ ...m, createdAt })),
+        )
         if (data.length < PAGE) break
       }
       if (owner.value !== userId) return
@@ -171,8 +174,8 @@ export const useRankingStore = defineStore(
       await Promise.all([syncMatches(), syncLibraryIfDue(force, check)])
     }
 
-    function record(ranking: string[]) {
-      const match = { id: uuid(), ranking, createdAt: new Date().toISOString() }
+    function record(ranking: string[], tie = false) {
+      const match = { id: uuid(), ranking, tie, createdAt: new Date().toISOString() }
       matches.value = [...matches.value, match]
       pending.value.push(match.id)
       undoable.value.push(match.id)

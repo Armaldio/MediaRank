@@ -13,7 +13,7 @@ rebuilds them from the Floppy ratings and the match history.
 | Rated `s` out of 10   | `25 + (s − 5) × 2.5`               | `25/6`          |
 | Unrated               | the value for your median rating   | `25/3`          |
 
-A duel is a two-player match. In a top 3 you drag the three films into order, then validate: it is
+A duel is a two-player match, which can also end in a tie. In a top 3 you drag the three films into order, then validate: it is
 rated as a single three-player match (Plackett-Luce, the OpenSkill default).
 
 Films, series (anime included), seasons, games, board games and books (manga and comics included)

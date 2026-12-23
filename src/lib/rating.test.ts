@@ -37,6 +37,15 @@ describe('rateLibrary', () => {
     expect(unratedPrior([movie('a', null)])).toEqual({ mu: 25, sigma: 25 / 3 })
   })
 
+  it('brings both films of a tie closer together', () => {
+    const movies = [movie('low', 3), movie('high', 9)]
+    const [high, low] = rateLibrary(movies, [{ ...match(['low', 'high']), tie: true }])
+    expect(high.title).toBe('high')
+    expect(high.value).toBeLessThan(9)
+    expect(low.value).toBeGreaterThan(3)
+    expect([high.matches, low.matches]).toEqual([1, 1])
+  })
+
   it('orders all three films of a top 3', () => {
     const movies = [movie('a', null), movie('b', null), movie('c', null)]
     expect(order(movies, [match(['c', 'a', 'b'])])).toEqual(['c', 'a', 'b'])
