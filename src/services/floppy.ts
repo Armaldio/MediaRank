@@ -12,8 +12,14 @@ export const floppyMessages: Record<FloppyError, string> = {
   unreachable: 'Floppy is unreachable',
 }
 
-export async function fetchLibrary(): Promise<{ movies: Movie[] } | { error: FloppyError }> {
-  const { data, error } = await supabase.functions.invoke('floppy', { method: 'POST' })
+type Library =
+  | { movies: Movie[]; revision: string | null }
+  | { unchanged: true }
+  | { error: FloppyError }
+
+/** `since` is the revision already held: nothing is downloaded if it still is current. */
+export async function fetchLibrary(since: string | null): Promise<Library> {
+  const { data, error } = await supabase.functions.invoke('floppy', { body: { since } })
   if (error || !data) return { error: 'unreachable' }
   return data
 }

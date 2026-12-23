@@ -3,12 +3,14 @@
 // own row; FLOPPY_URL is the server-wide default address.
 import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
 import { corsHeaders } from '../_shared/cors.ts'
-import { toDetails, toMovies, type FloppyEntry } from '../_shared/library.ts'
+import { fetchEntries, FloppyHttpError } from '../_shared/fetch.ts'
+import { toDetails, toMovies } from '../_shared/library.ts'
 import { checkFloppyUrl, isPrivateAddress } from '../_shared/url.ts'
 
-const PAGE_SIZE = 100
-/** `item_id` of a film; nothing else may end up in the requested path. */
-const FILM_ID = /^movie\/[a-z]+\/[A-Za-z0-9-]+$/
+/** Bump when the mapping changes, so that devices download the library again. */
+const FORMAT = 2
+/** `item_id` of a title; nothing else may end up in the requested path. */
+const ITEM_ID = /^(movie|tv|game)\/[a-z]+\/[A-Za-z0-9-]+$/
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -61,8 +63,8 @@ Deno.serve(async (req: Request) => {
   }
   if (!floppyUrl || !publicUrl) return reply({ error: 'not_configured' })
 
-  const { film } = await req.json().catch(() => ({}))
-  if (film !== undefined && !(typeof film === 'string' && FILM_ID.test(film))) {
+  const { film, since } = await req.json().catch(() => ({}))
+  if (film !== undefined && !(typeof film === 'string' && ITEM_ID.test(film))) {
     return reply({ error: 'bad_request' }, 400)
   }
   const get = (path: string) =>
@@ -78,19 +80,19 @@ Deno.serve(async (req: Request) => {
       if (!response.ok) return reply({ error: 'unreachable' })
       return reply({ details: toDetails(await response.json(), floppyUrl, publicUrl) })
     }
-    const entries: FloppyEntry[] = []
-    for (let more = true; more; ) {
-      const response = await get(`movie/?limit=${PAGE_SIZE}&offset=${entries.length}`)
-      if (response.status === 401 || response.status === 403) return reply({ error: 'bad_token' })
-      if (!response.ok) return reply({ error: 'unreachable' })
-      const page = await response.json()
-      entries.push(...page.results)
-      more = Boolean(page.pagination.next) && page.results.length > 0
-    }
-    return reply({
-      movies: toMovies(entries, floppyUrl, publicUrl),
-    })
+    // One cheap request tells whether anything changed since the last download.
+    const activity = await get('../library/activity/')
+    const revision = activity.ok
+      ? `${FORMAT}:${floppyUrl}:${(await activity.json()).last_activity}`
+      : null
+    if (revision && since === revision) return reply({ unchanged: true })
+
+    const entries = await fetchEntries(get)
+    return reply({ movies: toMovies(entries, floppyUrl, publicUrl), revision })
   } catch (error) {
+    if (error instanceof FloppyHttpError && [401, 403].includes(error.status)) {
+      return reply({ error: 'bad_token' })
+    }
     console.error('Floppy request failed', error)
     return reply({ error: 'unreachable' })
   }

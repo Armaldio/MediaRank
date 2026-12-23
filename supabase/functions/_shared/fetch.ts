@@ -1,0 +1,47 @@
+import type { FloppyEntry } from './library.ts'
+
+/** Floppy's library types that are ranked. Anime entries are series. */
+const TYPES = ['movie', 'tv', 'anime', 'game']
+const PAGE_SIZE = 100
+/** Parallel requests: faster, without flooding a small server. */
+const CONCURRENCY = 4
+
+type Get = (path: string) => Promise<Response>
+type Page = { pagination: { total: number }; results: FloppyEntry[] }
+
+export class FloppyHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`Floppy answered ${status}`)
+  }
+}
+
+async function page(get: Get, type: string, offset: number): Promise<Page> {
+  const response = await get(`${type}/?limit=${PAGE_SIZE}&offset=${offset}`)
+  if (!response.ok) throw new FloppyHttpError(response.status)
+  return response.json()
+}
+
+/** Every tracked entry of every type: first pages give the totals, the rest follows in parallel. */
+export async function fetchEntries(get: Get): Promise<FloppyEntry[]> {
+  const first = await Promise.all(TYPES.map((type) => page(get, type, 0)))
+  const rest: [string, number][] = []
+  first.forEach(({ pagination, results }, i) => {
+    // Step by what was actually returned, in case the server caps the page size.
+    for (let at = results.length; at > 0 && at < pagination.total; at += results.length) {
+      rest.push([TYPES[i], at])
+    }
+  })
+
+  const pages: Page[] = [...first]
+  let next = 0
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      while (next < rest.length) {
+        const [type, offset] = rest[next++]
+        pages.push(await page(get, type, offset))
+      }
+    }),
+  )
+  // An anime can also be listed as a series.
+  return [...new Map(pages.flatMap((p) => p.results).map((e) => [e.item_id, e])).values()]
+}

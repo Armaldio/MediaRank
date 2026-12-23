@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { kindLabels, kindOf } from '@/lib/kind'
 import { floppyMessages } from '@/services/floppy'
 import { supabase } from '@/services/supabase'
 import { useAuthStore } from '@/stores/auth'
@@ -49,12 +50,19 @@ function disconnect() {
   void save({ floppy_url: null, floppy_token: null })
 }
 
+const counts = computed(() =>
+  ranking.kinds.map((kind) => ({
+    label: kindLabels[kind],
+    total: ranking.movies.filter((m) => kindOf(m.id) === kind).length,
+  })),
+)
+
 function exportCsv() {
   const quote = (text: string) => `"${text.replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`
   const lines = ranking.ranked.map((m, i) =>
-    [i + 1, quote(m.title), m.year ?? '', m.score ?? '', m.value.toFixed(2), m.matches].join(','),
+    [kindOf(m.id), i + 1, quote(m.title), m.year ?? '', m.score ?? '', m.value.toFixed(2), m.matches].join(','),
   )
-  const csv = ['rank,title,year,floppy_rating,value,matches', ...lines].join('\n')
+  const csv = ['type,overall_rank,title,year,floppy_rating,value,matches', ...lines].join('\n')
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
   link.download = 'movierank.csv'
@@ -94,9 +102,9 @@ function exportCsv() {
       </p>
       <template v-if="connected">
         <dl class="stats">
-          <div>
-            <dt>Films</dt>
-            <dd>{{ ranking.movies.length }}</dd>
+          <div v-for="count in counts" :key="count.label">
+            <dt>{{ count.label }}</dt>
+            <dd>{{ count.total }}</dd>
           </div>
           <div>
             <dt>Matches</dt>

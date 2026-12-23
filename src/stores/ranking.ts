@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { kindOf, KINDS, type Kind } from '@/lib/kind'
 import { rateLibrary } from '@/lib/rating'
 import type { Match, Mode, Movie } from '@/lib/types'
 import { uuid } from '@/lib/uuid'
@@ -22,6 +23,8 @@ export const useRankingStore = defineStore(
     const deleted = ref<string[]>([])
     const syncedAt = ref<number | null>(null)
     const mode = ref<Mode>(2)
+    const chosenKind = ref<Kind>('movie')
+    const revision = ref<string | null>(null)
 
     const syncing = ref(false)
     const error = ref<FloppyError | null>(null)
@@ -29,6 +32,14 @@ export const useRankingStore = defineStore(
     const undoable = ref<string[]>([])
 
     const ranked = computed(() => rateLibrary(movies.value, matches.value))
+    const kinds = computed(() => KINDS.filter((k) => movies.value.some((m) => kindOf(m.id) === k)))
+    /** The selected kind, or the first one the library actually has. */
+    const kind = computed({
+      get: () =>
+        kinds.value.includes(chosenKind.value) ? chosenKind.value : (kinds.value[0] ?? 'movie'),
+      set: (value: Kind) => (chosenKind.value = value),
+    })
+    const visible = computed(() => ranked.value.filter((m) => kindOf(m.id) === kind.value))
 
     function reset(userId: string | null) {
       useDetailsStore().clear()
@@ -39,6 +50,7 @@ export const useRankingStore = defineStore(
       deleted.value = []
       undoable.value = []
       syncedAt.value = null
+      revision.value = null
       error.value = null
     }
 
@@ -52,16 +64,19 @@ export const useRankingStore = defineStore(
       if (owner.value !== userId) reset(userId)
     }
 
-    async function syncLibrary() {
+    async function syncLibrary(full: boolean) {
       const userId = owner.value
-      const result = await fetchLibrary()
+      const result = await fetchLibrary(full || !movies.value.length ? null : revision.value)
       if (owner.value !== userId) return
       if ('error' in result) {
         error.value = result.error
         return
       }
       error.value = null
-      movies.value = result.movies
+      if ('movies' in result) {
+        movies.value = result.movies
+        revision.value = result.revision
+      }
       syncedAt.value = Date.now()
     }
 
@@ -122,20 +137,23 @@ export const useRankingStore = defineStore(
       return queue
     }
 
-    async function syncLibraryIfDue(force: boolean) {
+    async function syncLibraryIfDue(force: boolean, check: boolean) {
       const stale = !syncedAt.value || Date.now() - syncedAt.value > STALE_AFTER
-      if (syncing.value || !(force || stale)) return
+      if (syncing.value || !(force || check || stale)) return
       syncing.value = true
       try {
-        await syncLibrary()
+        await syncLibrary(force)
       } finally {
         syncing.value = false
       }
     }
 
-    /** Matches are always flushed, even while a library sync is already running. */
-    async function sync({ force = false } = {}) {
-      await Promise.all([syncMatches(), syncLibraryIfDue(force)])
+    /**
+     * Matches are always flushed, even while a library sync is already running.
+     * `check` asks Floppy now whether anything changed; `force` downloads it all.
+     */
+    async function sync({ force = false, check = false } = {}) {
+      await Promise.all([syncMatches(), syncLibraryIfDue(force, check)])
     }
 
     function record(ranking: string[]) {
@@ -166,6 +184,11 @@ export const useRankingStore = defineStore(
       deleted,
       syncedAt,
       mode,
+      chosenKind,
+      revision,
+      kind,
+      kinds,
+      visible,
       syncing,
       error,
       undoable,
@@ -177,5 +200,19 @@ export const useRankingStore = defineStore(
       undo,
     }
   },
-  { persist: { pick: ['owner', 'movies', 'matches', 'pending', 'deleted', 'syncedAt', 'mode'] } },
+  {
+    persist: {
+      pick: [
+        'owner',
+        'movies',
+        'matches',
+        'pending',
+        'deleted',
+        'syncedAt',
+        'revision',
+        'mode',
+        'chosenKind',
+      ],
+    },
+  },
 )

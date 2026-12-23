@@ -3,31 +3,31 @@ import { nextMatch, setKey } from './pairing'
 import { isUnranked, rateLibrary, unratedPrior } from './rating'
 import type { Match, Movie } from './types'
 
-const movie = (id: string, score: number | null): Movie => ({
-  id,
+const movie = (name: string, score: number | null, kind = 'movie'): Movie => ({
+  id: `${kind}/x/${name}`,
   score,
-  title: id,
+  title: name,
   year: null,
   poster: null,
   watchedAt: null,
 })
-const match = (ranking: string[], n = 1): Match => ({
+const match = (names: string[], n = 1): Match => ({
   id: String(n),
-  ranking,
+  ranking: names.map((name) => `movie/x/${name}`),
   createdAt: new Date(n * 1000).toISOString(),
 })
 const order = (movies: Movie[], matches: Match[] = []) =>
-  rateLibrary(movies, matches).map((m) => m.id)
+  rateLibrary(movies, matches).map((m) => m.title)
 
 describe('rateLibrary', () => {
   it('seeds films from their Floppy rating', () => {
     const [top, bottom] = rateLibrary([movie('low', 3), movie('high', 9)], [])
-    expect([top.id, top.value, bottom.value]).toEqual(['high', 9, 3])
+    expect([top.title, top.value, bottom.value]).toEqual(['high', 9, 3])
   })
 
   it('starts unrated films at the median rating, with more uncertainty', () => {
     const movies = [movie('a', 6), movie('b', 8), movie('c', 9), movie('new', null)]
-    const unrated = rateLibrary(movies, []).find((m) => m.id === 'new')!
+    const unrated = rateLibrary(movies, []).find((m) => m.title === 'new')!
     expect(unrated.value).toBe(8)
     expect(unrated.sigma).toBeGreaterThan(rateLibrary(movies, [])[0].sigma)
     expect(isUnranked(unrated)).toBe(true)
@@ -48,12 +48,17 @@ describe('rateLibrary', () => {
     expect(order(movies, upsets)).toEqual(['b', 'a'])
   })
 
+  it('takes the median of each kind separately', () => {
+    const library = [movie('a', 9), movie('b', 3, 'game'), movie('new', null, 'game')]
+    expect(rateLibrary(library, []).find((m) => m.title === 'new')!.value).toBe(3)
+  })
+
   it('re-applies history when the library changes', () => {
     const history = [match(['a', 'gone', 'b'])]
     const before = rateLibrary([movie('a', 5), movie('b', 5)], history)
     const after = rateLibrary([movie('a', 5), movie('b', 5), movie('fresh', 10)], history)
-    expect(after[0].id).toBe('fresh')
-    expect(after.find((m) => m.id === 'a')!.mu).toBe(before[0].mu)
+    expect(after[0].title).toBe('fresh')
+    expect(after.find((m) => m.title === 'a')!.mu).toBe(before[0].mu)
   })
 })
 
@@ -72,7 +77,7 @@ describe('nextMatch', () => {
 
   it('avoids sets already played or skipped', () => {
     const three = library.slice(0, 3)
-    const played = [match([three[0].id, three[1].id])]
+    const played = [{ id: '1', ranking: [three[0].id, three[1].id], createdAt: '' }]
     const skipped = new Set([setKey([three[0].id, three[2].id])])
     for (let i = 0; i < 30; i++) {
       const set = nextMatch(three, played, 2, skipped)!

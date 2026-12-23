@@ -15,7 +15,13 @@ const facts = computed(() => {
   const d = props.details
   if (!d) return []
   return [
-    ['Watched', d.watched.map(date).join(', ')],
+    ['Finished', d.watched.map(date).join(', ')],
+    ['Seasons', d.seasons ? String(d.seasons) : ''],
+    ['Episodes', d.episodes ? String(d.episodes) : ''],
+    ['Time to beat', d.hoursToBeat ? `${d.hoursToBeat} h` : ''],
+    ['Platforms', d.platforms.join(', ')],
+    ['Companies', d.companies.join(', ')],
+    ['Themes', d.themes.join(', ')],
     ['Director', d.directors.join(', ')],
     ['Writer', d.writers.join(', ')],
     ['Released', d.releaseDate ? date(d.releaseDate) : ''],
@@ -24,7 +30,7 @@ const facts = computed(() => {
     ['Studios', d.studios.join(', ')],
     ['Collection', d.collection ?? ''],
     ['Rated', d.certification ?? ''],
-    ['TMDB', d.publicScore === null ? '' : String(d.publicScore)],
+    ['Public score', d.publicScore === null ? '' : String(d.publicScore)],
   ].filter(([, value]) => value)
 })
 </script>

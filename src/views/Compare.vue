@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import FilmSheet from '@/components/FilmSheet.vue'
+import KindPicker from '@/components/KindPicker.vue'
 import Poster from '@/components/Poster.vue'
 import SwipeCard from '@/components/SwipeCard.vue'
+import { kindOf } from '@/lib/kind'
 import { nextMatch, setKey } from '@/lib/pairing'
 import type { Mode } from '@/lib/types'
 import { floppyMessages } from '@/services/floppy'
@@ -29,15 +31,16 @@ watch(current, (ids) => ids.forEach((id) => void pages.load(id)))
 function draw() {
   round.value++
   picks.value = []
-  const next = nextMatch(ranking.ranked, ranking.matches, ranking.mode, skipped)
+  const next = nextMatch(ranking.visible, ranking.matches, ranking.mode, skipped)
   current.value = next?.map((m) => m.id) ?? []
 }
 
 // Keep the films on screen across background syncs unless they disappear.
 watch(
-  () => [ranking.mode, ranking.movies] as const,
+  () => [ranking.mode, ranking.kind, ranking.movies] as const,
   () => {
-    if (films.value.length !== ranking.mode) draw()
+    const shown = films.value
+    if (shown.length !== ranking.mode || kindOf(shown[0].id) !== ranking.kind) draw()
   },
   { immediate: true },
 )
@@ -81,6 +84,7 @@ function undo() {
   if (!previous) return
   picks.value = []
   ranking.mode = previous.length as Mode
+  ranking.kind = kindOf(previous[0])
   round.value++
   current.value = previous
 }
@@ -88,10 +92,13 @@ function undo() {
 
 <template>
   <section class="compare">
-    <div class="segmented" role="group" aria-label="Match type">
-      <button :aria-pressed="ranking.mode === 2" @click="ranking.mode = 2">Duel</button>
-      <button :aria-pressed="ranking.mode === 3" @click="ranking.mode = 3">Top 3</button>
-    </div>
+    <header class="filters">
+      <KindPicker />
+      <div class="segmented pills" role="group" aria-label="Match type">
+        <button :aria-pressed="ranking.mode === 2" @click="ranking.mode = 2">1v1</button>
+        <button :aria-pressed="ranking.mode === 3" @click="ranking.mode = 3">Top 3</button>
+      </div>
+    </header>
 
     <template v-if="films.length === ranking.mode">
       <div v-if="ranking.mode === 2" class="deck">
@@ -139,7 +146,7 @@ function undo() {
         <router-link class="button" to="/settings">Connect Floppy</router-link>
       </template>
       <template v-else>
-        <p>{{ ranking.error ? floppyMessages[ranking.error] : 'Not enough films' }}</p>
+        <p>{{ ranking.error ? floppyMessages[ranking.error] : 'Not enough titles' }}</p>
         <button class="button" @click="ranking.sync({ force: true })">Retry</button>
       </template>
     </div>

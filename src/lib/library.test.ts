@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fetchEntries } from '../../supabase/functions/_shared/fetch'
 import { toDetails, toMovies, type FloppyEntry } from '../../supabase/functions/_shared/library'
 
 const entry = (over: Partial<FloppyEntry> & { image?: string } = {}): FloppyEntry => ({
@@ -10,9 +11,9 @@ const entry = (over: Partial<FloppyEntry> & { image?: string } = {}): FloppyEntr
 })
 
 describe('toMovies', () => {
-  it('keeps watched or rated films only', () => {
+  it('keeps what was started or rated', () => {
     const movies = toMovies(
-      [entry(), entry({ status: 0 }), entry({ status: 4, score: 2 })],
+      [entry(), entry({ item_id: 'b', status: 0 }), entry({ item_id: 'c', status: 4, score: 2 })],
       'http://floppy:8000',
     )
     expect(movies.map((m) => m.score)).toEqual([null, 2])
@@ -58,5 +59,26 @@ describe('toDetails', () => {
 
   it('tolerates a sparse answer', () => {
     expect(toDetails({}, 'http://f').cast).toEqual([])
+  })
+})
+
+describe('fetchEntries', () => {
+  it('pages through every type and drops duplicates', async () => {
+    const asked: string[] = []
+    const entries = await fetchEntries(async (path) => {
+      asked.push(path)
+      const [type, query] = path.split('/?')
+      const offset = Number(new URLSearchParams(query).get('offset'))
+      const total = type === 'movie' ? 5 : 1
+      const ids = type === 'anime' ? ['tv-0'] : [`${type}-${offset}`, `${type}-${offset + 1}`]
+      return Response.json({
+        pagination: { total },
+        results: ids.slice(0, total - offset).map((item_id) => entry({ item_id })),
+      })
+    })
+    expect(entries.map((e) => e.item_id).sort()).toEqual(
+      ['game-0', 'movie-0', 'movie-1', 'movie-2', 'movie-3', 'movie-4', 'tv-0'].sort(),
+    )
+    expect(asked).toHaveLength(6)
   })
 })

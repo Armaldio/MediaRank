@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { people, summary } from '@/lib/describe'
 import type { RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
 
@@ -81,17 +82,13 @@ function cancel() {
     <div class="swipe-text">
       <h2>{{ film.title }}</h2>
       <p class="meta">
-        {{
-          [details?.releaseDate?.slice(0, 4) ?? film.year, details?.runtime, details?.directors[0]]
-            .filter(Boolean)
-            .join(' · ')
-        }}
+        {{ summary(film, details) }}
       </p>
       <template v-if="details">
         <ul class="chips">
           <li v-for="genre in details.genres.slice(0, 3)" :key="genre">{{ genre }}</li>
         </ul>
-        <p class="cast-line">{{ details.cast.slice(0, 3).map((p) => p.name).join(', ') }}</p>
+        <p class="cast-line">{{ people(film, details) }}</p>
         <p class="synopsis">{{ details.synopsis }}</p>
       </template>
     </div>

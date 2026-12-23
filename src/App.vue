@@ -14,7 +14,7 @@ watch(
   (id, previous) => {
     if (id) {
       ranking.claim(id)
-      void ranking.sync({ force: true })
+      void ranking.sync({ check: true })
     } else if (previous) {
       ranking.release()
       void router.push('/login')

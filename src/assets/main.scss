@@ -484,20 +484,32 @@ button {
   }
 }
 
-.compare > .segmented {
-  align-self: center;
-  width: 220px;
+.filters {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pills {
+  flex: none;
   border-radius: 999px;
 
   button {
+    flex: none;
     min-height: 36px;
+    padding: 0 12px;
     border-radius: 999px;
-    font-size: 0.85rem;
+    font-size: 0.82rem;
+    white-space: nowrap;
 
     &[aria-pressed='true'] {
       background: var(--accent-gradient);
     }
   }
+}
+
+.toolbar .pills {
+  align-self: center;
 }
 
 .button:not(.ghost) {
@@ -755,4 +767,8 @@ button {
 .thumb {
   width: 56px;
   border-radius: 10px;
+}
+
+.hero.plain .hero-content {
+  padding-top: 4px;
 }

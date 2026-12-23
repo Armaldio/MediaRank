@@ -1,4 +1,5 @@
 import { rate, rating } from 'openskill'
+import { kindOf, KINDS } from './kind'
 import type { Match, Movie } from './types'
 
 /** OpenSkill defaults. */
@@ -41,11 +42,14 @@ export function unratedPrior(movies: Movie[]): Rating {
  * next library sync without any migration.
  */
 export function rateLibrary(movies: Movie[], matches: Match[]): RankedMovie[] {
-  const unrated = unratedPrior(movies)
+  // Each kind has its own median: games are not rated like films.
+  const unrated = Object.fromEntries(
+    KINDS.map((kind) => [kind, unratedPrior(movies.filter((m) => kindOf(m.id) === kind))]),
+  )
   const table = new Map<string, RankedMovie>()
   for (const movie of movies) {
     const prior =
-      movie.score === null ? unrated : { mu: muFromScore(movie.score), sigma: RATED_SIGMA }
+      movie.score === null ? unrated[kindOf(movie.id)] : { mu: muFromScore(movie.score), sigma: RATED_SIGMA }
     table.set(movie.id, { ...movie, ...prior, matches: 0, value: 0 })
   }
 
