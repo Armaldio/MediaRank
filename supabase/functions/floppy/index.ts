@@ -4,11 +4,34 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0'
 import { corsHeaders } from '../_shared/cors.ts'
 import { fetchEntries, FloppyHttpError } from '../_shared/fetch.ts'
-import { detailPath, toDetails, toMovies } from '../_shared/library.ts'
+import { detailPath, toDetails, toFacts, toMovies } from '../_shared/library.ts'
 import { checkFloppyUrl, isPrivateAddress } from '../_shared/url.ts'
 
 /** Bump when the mapping changes, so that devices download the library again. */
-const FORMAT = 4
+const FORMAT = 5
+
+const MAX_FACTS = 40
+
+/** Several pages, four at a time. Those Floppy cannot serve are left out. */
+async function readFacts(
+  get: (path: string) => Promise<Response>,
+  wanted: { id: string; path: string }[],
+) {
+  const found: Record<string, ReturnType<typeof toFacts>> = {}
+  let next = 0
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      while (next < wanted.length) {
+        const { id, path } = wanted[next++]
+        const response = await get(path)
+        if ([401, 403].includes(response.status)) throw new FloppyHttpError(response.status)
+        if (response.ok) found[id] = toFacts(id, await response.json())
+        else await response.body?.cancel()
+      }
+    }),
+  )
+  return found
+}
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -61,9 +84,15 @@ Deno.serve(async (req: Request) => {
   }
   if (!floppyUrl || !publicUrl) return reply({ error: 'not_configured' })
 
-  const { film, since } = await req.json().catch(() => ({}))
+  const { film, facts, since } = await req.json().catch(() => ({}))
   const path = detailPath(film)
-  if (film !== undefined && !path) {
+  const wanted: { id: string; path: string }[] = Array.isArray(facts)
+    ? facts.slice(0, MAX_FACTS).flatMap((id) => {
+        const path = detailPath(id)
+        return path ? [{ id, path }] : []
+      })
+    : []
+  if ((film !== undefined && !path) || (facts !== undefined && !wanted.length)) {
     return reply({ error: 'bad_request' }, 400)
   }
   const get = (path: string) =>
@@ -79,6 +108,7 @@ Deno.serve(async (req: Request) => {
       if (!response.ok) return reply({ error: 'unreachable' })
       return reply({ details: toDetails(await response.json(), floppyUrl, publicUrl) })
     }
+    if (wanted.length) return reply({ facts: await readFacts(get, wanted) })
     // One cheap request tells whether anything changed since the last download.
     const activity = await get('../library/activity/')
     const revision = activity.ok

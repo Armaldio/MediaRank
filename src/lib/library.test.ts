@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fetchEntries } from '../../supabase/functions/_shared/fetch'
-import { toDetails, toMovies, type FloppyEntry, detailPath } from '../../supabase/functions/_shared/library'
+import { toDetails, toFacts, toMovies, type FloppyEntry, detailPath } from '../../supabase/functions/_shared/library'
 
 const entry = (over: Partial<FloppyEntry> & { image?: string } = {}): FloppyEntry => ({
   item_id: 'movie/tmdb/1',
@@ -109,5 +109,35 @@ describe('seasons', () => {
     for (const id of ['season/tmdb/1396', 'movie/tmdb/1/2', 'movie/../x', 'episode/tmdb/1', 4]) {
       expect(detailPath(id)).toBeNull()
     }
+  })
+})
+
+describe('profile tags', () => {
+  const entry = (item_id: string, item: object) => ({
+    item_id,
+    score: 8,
+    status: 3,
+    item: { title: 't', ...item },
+  })
+  const item = { genres: ['Drama'], studios: ['S'], authors: ['A', 'A'] }
+
+  it('takes genres and makers from the listing of series and books', () => {
+    const [tv, manga, movie] = toMovies(
+      ['tv/tmdb/1', 'manga/mal/1', 'movie/tmdb/1'].map((id) => entry(id, item)),
+      'https://floppy.example.com',
+    )
+    expect([tv.makers, manga.makers, manga.genres]).toEqual([['S'], ['A'], ['Drama']])
+    expect(movie).not.toHaveProperty('genres')
+  })
+
+  it('takes directors, companies or designers from a page', () => {
+    const page = {
+      genres: ['Drama'],
+      crew: [{ name: 'D', role: 'Director' }],
+      details: { companies: 'C1, C2', designers: ['G'] },
+    }
+    expect(toFacts('movie/tmdb/1', page)).toEqual({ genres: ['Drama'], makers: ['D'] })
+    expect(toFacts('game/igdb/1', page).makers).toEqual(['C1', 'C2'])
+    expect(toFacts('boardgame/bgg/1', page).makers).toEqual(['G'])
   })
 })

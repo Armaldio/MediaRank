@@ -22,6 +22,14 @@ each have their own ranking. Single episodes and the watchlist are left out.
 The **Progress** tab shows, per type: the share of titles compared and settled (5 matches or more),
 matches per day or week, and who moved in the last 7 days.
 
+Matches can be drawn from everything, or from your top 20 or 50 only. **Cup** is a knock-out
+tournament of 16 titles drawn from that selection; its duels count like any other, and the bracket
+stays on the device.
+
+The **Profile** tab shows the titles your matches moved away from their Floppy rating, and your
+favourite genres, makers and decades. Directors, game companies and board game designers are read
+from Floppy's pages the first time you open it.
+
 Matches start with what you finished recently and with what may still reach the top; opponents are
 of similar strength. The recency bonus halves every 180 days, and fades as a title plays.
 

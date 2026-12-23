@@ -9,6 +9,9 @@ export interface Movie {
   score: number | null
   /** When it was last finished, when Floppy knows. */
   watchedAt: string | null
+  /** For the profile, on kinds whose listing has them. */
+  genres?: string[]
+  makers?: string[]
 }
 
 /** One duel or top-3: film ids, best first. */

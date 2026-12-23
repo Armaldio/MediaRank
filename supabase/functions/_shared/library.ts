@@ -15,6 +15,9 @@ export interface FloppyEntry {
     release_datetime?: string | null
     media_type?: string
     season_number?: number | null
+    genres?: string[] | null
+    studios?: string[] | null
+    authors?: string[] | null
   }
 }
 
@@ -57,6 +60,15 @@ function identity(e: FloppyEntry) {
   }
 }
 
+function tags({ item_id, item }: FloppyEntry) {
+  if (/^(movie|game|boardgame)\//.test(item_id)) return {}
+  const makers = /^(tv|anime)\//.test(item_id) ? item.studios : item.authors
+  return {
+    ...(item.genres?.length && { genres: item.genres }),
+    ...(makers?.length && { makers: [...new Set(makers)].slice(0, 3) }),
+  }
+}
+
 /** Keeps what was started or rated; watchlist entries are not rankable. */
 export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = floppyUrl) {
   return entries
@@ -68,6 +80,8 @@ export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = 
       score: e.score === null ? null : Number(e.score),
       // Not progressed_at, which can be the day of an import.
       watchedAt: e.end_date ?? null,
+      // For the profile. Films, games and board games use their pages instead.
+      ...tags(e),
     }))
 }
 
@@ -129,3 +143,16 @@ export function toDetails(data: Raw, floppyUrl: string, publicUrl = floppyUrl) {
 }
 
 export type Details = ReturnType<typeof toDetails>
+
+/** What the profile needs from a page: genres, and who made it. */
+export function toFacts(id: string, data: Raw) {
+  const details = toDetails(data, 'http://unused.invalid')
+  const makers = id.startsWith('movie/')
+    ? details.directors
+    : id.startsWith('game/')
+      ? details.companies
+      : details.designers
+  return { genres: details.genres, makers: makers.slice(0, 3) }
+}
+
+export type Facts = ReturnType<typeof toFacts>

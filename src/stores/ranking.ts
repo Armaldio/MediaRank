@@ -1,12 +1,14 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { kindOf, KINDS, type Kind } from '@/lib/kind'
+import type { Cup } from '@/lib/cup'
 import { createRater } from '@/lib/rating'
 import type { Match, Mode, Movie } from '@/lib/types'
 import { uuid } from '@/lib/uuid'
 import { fetchLibrary, type FloppyError } from '@/services/floppy'
 import { supabase } from '@/services/supabase'
 import { useDetailsStore } from './details'
+import { useFactsStore } from './facts'
 
 const STALE_AFTER = 5 * 60_000
 /** Supabase returns at most this many rows per request. */
@@ -23,7 +25,11 @@ export const useRankingStore = defineStore(
     const pending = ref<string[]>([])
     const deleted = ref<string[]>([])
     const syncedAt = ref<number | null>(null)
-    const mode = ref<Mode>(2)
+    const mode = ref<Mode | 'cup'>(2)
+    /** How far down the ranking matches are drawn from; 0 is everything. */
+    const scope = ref(0)
+    /** The tournament in progress of each kind, on this device only. */
+    const cups = ref<Partial<Record<Kind, Cup>>>({})
     const chosenKind = ref<Kind>('movie')
     const revision = ref<string | null>(null)
 
@@ -43,8 +49,15 @@ export const useRankingStore = defineStore(
     })
     const visible = computed(() => ranked.value.filter((m) => kindOf(m.id) === kind.value))
 
+    /** The titles matches are drawn from. */
+    const pool = computed(() =>
+      scope.value ? visible.value.slice(0, scope.value) : visible.value,
+    )
+
     function reset(userId: string | null) {
       useDetailsStore().clear()
+      useFactsStore().clear()
+      cups.value = {}
       owner.value = userId
       movies.value = []
       matches.value = []
@@ -180,6 +193,15 @@ export const useRankingStore = defineStore(
       pending.value.push(match.id)
       undoable.value.push(match.id)
       void pushMatches()
+      return match.id
+    }
+
+    function remove(id: string) {
+      matches.value = matches.value.filter((m) => m.id !== id)
+      pending.value = pending.value.filter((p) => p !== id)
+      undoable.value = undoable.value.filter((p) => p !== id)
+      deleted.value.push(id)
+      void pushMatches()
     }
 
     /** Removes the last match of this session and returns its films. */
@@ -187,10 +209,7 @@ export const useRankingStore = defineStore(
       const id = undoable.value.pop()
       const match = matches.value.find((m) => m.id === id)
       if (!match) return null
-      matches.value = matches.value.filter((m) => m.id !== match.id)
-      pending.value = pending.value.filter((p) => p !== match.id)
-      deleted.value.push(match.id)
-      void pushMatches()
+      remove(match.id)
       return match.ranking
     }
 
@@ -202,6 +221,9 @@ export const useRankingStore = defineStore(
       deleted,
       syncedAt,
       mode,
+      scope,
+      cups,
+      pool,
       chosenKind,
       revision,
       kind,
@@ -215,6 +237,7 @@ export const useRankingStore = defineStore(
       release,
       sync,
       record,
+      remove,
       undo,
     }
   },
@@ -229,6 +252,8 @@ export const useRankingStore = defineStore(
         'syncedAt',
         'revision',
         'mode',
+        'scope',
+        'cups',
         'chosenKind',
       ],
     },

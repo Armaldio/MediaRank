@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import CupView from '@/components/CupView.vue'
 import FilmSheet from '@/components/FilmSheet.vue'
 import KindPicker from '@/components/KindPicker.vue'
 import RankList from '@/components/RankList.vue'
 import SwipeCard from '@/components/SwipeCard.vue'
 import { artwork } from '@/lib/describe'
+import { haptic } from '@/lib/haptic'
 import { kindOf } from '@/lib/kind'
 import { nextMatch, setKey } from '@/lib/pairing'
 import type { Mode } from '@/lib/types'
@@ -31,19 +33,19 @@ watch(current, (ids) => ids.forEach((id) => void pages.load(id)))
 
 function draw() {
   round.value++
-  const ready =
-    upcoming.length === ranking.mode &&
-    upcoming.every((id) => byId.value.has(id) && kindOf(id) === ranking.kind)
-  current.value = ready ? upcoming : pickIds(ranking.visible)
+  const inPool = new Set(ranking.pool.map((m) => m.id))
+  const ready = upcoming.length === ranking.mode && upcoming.every((id) => inPool.has(id))
+  current.value = ready ? upcoming : pickIds(ranking.pool)
   prepare()
 }
 
 function pickIds(titles: typeof ranking.visible) {
+  if (ranking.mode === 'cup') return []
   return nextMatch(titles, ranking.matches, ranking.mode, skipped)?.map((m) => m.id) ?? []
 }
 
 function prepare() {
-  upcoming = pickIds(ranking.visible.filter((m) => !current.value.includes(m.id)))
+  upcoming = pickIds(ranking.pool.filter((m) => !current.value.includes(m.id)))
   upcoming.forEach((id) => void preload(id))
 }
 
@@ -58,28 +60,33 @@ async function preload(id: string) {
 
 // Keep the films on screen across background syncs unless they disappear.
 watch(
-  () => [ranking.mode, ranking.kind, ranking.movies] as const,
-  () => {
+  () => [ranking.mode, ranking.kind, ranking.scope, ranking.movies] as const,
+  ([mode, , scope], previous) => {
+    if (mode === 'cup') return
     const shown = films.value
-    if (shown.length !== ranking.mode || kindOf(shown[0].id) !== ranking.kind) draw()
+    const rescoped = previous && scope !== previous[2]
+    if (rescoped || shown.length !== mode || kindOf(shown[0].id) !== ranking.kind) draw()
   },
   { immediate: true },
 )
 
 /** Duel: the chosen film beats the other one. */
 function choose(id: string) {
+  haptic()
   ranking.record([id, ...current.value.filter((other) => other !== id)])
   draw()
 }
 
 /** Duel: neither film beats the other. */
 function tie() {
+  haptic()
   ranking.record([...current.value], true)
   draw()
 }
 
 /** Top 3: the list, as ordered by the user, is one three-player match. */
 function validate() {
+  haptic()
   ranking.record([...current.value])
   draw()
 }
@@ -116,13 +123,21 @@ function undo() {
   <section class="compare">
     <header class="filters">
       <KindPicker />
+      <select v-model="ranking.scope" class="kinds" aria-label="Titles">
+        <option :value="0">All</option>
+        <option :value="20">Top 20</option>
+        <option :value="50">Top 50</option>
+      </select>
       <div class="segmented pills" role="group" aria-label="Match type">
         <button :aria-pressed="ranking.mode === 2" @click="ranking.mode = 2">1v1</button>
         <button :aria-pressed="ranking.mode === 3" @click="ranking.mode = 3">Top 3</button>
+        <button :aria-pressed="ranking.mode === 'cup'" @click="ranking.mode = 'cup'">Cup</button>
       </div>
     </header>
 
-    <template v-if="films.length === ranking.mode">
+    <CupView v-if="ranking.mode === 'cup'" />
+
+    <template v-else-if="films.length === ranking.mode">
       <div v-if="ranking.mode === 2" class="deck">
         <SwipeCard
           v-for="film in films"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Poster from '@/components/Poster.vue'
+import { haptic } from '@/lib/haptic'
 import { summary } from '@/lib/describe'
 import { move } from '@/lib/move'
 import type { RankedMovie } from '@/lib/rating'
@@ -57,7 +58,9 @@ function release(event: PointerEvent) {
   const to = target.value
   drag.value = null
   if (!moved) return emit('open', id)
-  if (to !== from) emit('reorder', move(props.films.map((f) => f.id), from, to))
+  if (to === from) return
+  haptic()
+  emit('reorder', move(props.films.map((f) => f.id), from, to))
 }
 
 /** Arrow keys move the focused film, for those who cannot drag. */
