@@ -1,7 +1,7 @@
 // Read-only proxy to Floppy. Floppy sends no CORS headers, so the browser cannot
 // call it directly. The instance address and API token are read from the user's
 // own row; FLOPPY_URL is the server-wide default address.
-import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0'
 import { corsHeaders } from '../_shared/cors.ts'
 import { fetchEntries, FloppyHttpError } from '../_shared/fetch.ts'
 import { toDetails, toMovies } from '../_shared/library.ts'
