@@ -67,7 +67,8 @@ describe('progress', () => {
   it('reports who moved since a date', () => {
     const matches = [match(['c', 'a'], day(20)), match(['c', 'b'], day(21)), match(['d', 'a'], day(22))]
     const moves = movers(library, matches, rateLibrary(library, matches), 'movie', day(10))
-    expect(moves[0].title.title).toBe('c')
+    // The unrated title has a starting position too, and won its match.
+    expect(moves.map((m) => m.title.title).slice(0, 2).sort()).toEqual(['c', 'd'])
     expect(moves[0].places).toBeGreaterThan(0)
     expect(moves.at(-1)!.places).toBeLessThan(0)
   })
