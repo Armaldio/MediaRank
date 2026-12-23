@@ -58,9 +58,31 @@ export type Database = {
         }
         Relationships: []
       }
+      matches: {
+        Row: {
+          created_at: string
+          id: string
+          ranking: string[]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id: string
+          ranking: string[]
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ranking?: string[]
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_preferences: {
         Row: {
           created_at: string
+          floppy_token: string | null
           id: string
           last_sync_date: string | null
           theme: string
@@ -74,6 +96,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          floppy_token?: string | null
           id?: string
           last_sync_date?: string | null
           theme?: string
@@ -87,6 +110,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          floppy_token?: string | null
           id?: string
           last_sync_date?: string | null
           theme?: string

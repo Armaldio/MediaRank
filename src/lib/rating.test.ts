@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { nextMatch, setKey } from './pairing'
+import { isUnranked, rateLibrary, unratedPrior } from './rating'
+import type { Match, Movie } from './types'
+
+const movie = (id: string, score: number | null): Movie => ({
+  id,
+  score,
+  title: id,
+  year: null,
+  poster: null,
+  watchedAt: null,
+})
+const match = (ranking: string[], n = 1): Match => ({
+  id: String(n),
+  ranking,
+  createdAt: new Date(n * 1000).toISOString(),
+})
+const order = (movies: Movie[], matches: Match[] = []) =>
+  rateLibrary(movies, matches).map((m) => m.id)
+
+describe('rateLibrary', () => {
+  it('seeds films from their Floppy rating', () => {
+    const [top, bottom] = rateLibrary([movie('low', 3), movie('high', 9)], [])
+    expect([top.id, top.value, bottom.value]).toEqual(['high', 9, 3])
+  })
+
+  it('starts unrated films at the median rating, with more uncertainty', () => {
+    const movies = [movie('a', 6), movie('b', 8), movie('c', 9), movie('new', null)]
+    const unrated = rateLibrary(movies, []).find((m) => m.id === 'new')!
+    expect(unrated.value).toBe(8)
+    expect(unrated.sigma).toBeGreaterThan(rateLibrary(movies, [])[0].sigma)
+    expect(isUnranked(unrated)).toBe(true)
+  })
+
+  it('falls back to the OpenSkill default when nothing is rated', () => {
+    expect(unratedPrior([movie('a', null)])).toEqual({ mu: 25, sigma: 25 / 3 })
+  })
+
+  it('orders all three films of a top 3', () => {
+    const movies = [movie('a', null), movie('b', null), movie('c', null)]
+    expect(order(movies, [match(['c', 'a', 'b'])])).toEqual(['c', 'a', 'b'])
+  })
+
+  it('lets matches override the initial rating', () => {
+    const movies = [movie('a', 7), movie('b', 6)]
+    const upsets = [1, 2, 3].map((n) => match(['b', 'a'], n))
+    expect(order(movies, upsets)).toEqual(['b', 'a'])
+  })
+
+  it('re-applies history when the library changes', () => {
+    const history = [match(['a', 'gone', 'b'])]
+    const before = rateLibrary([movie('a', 5), movie('b', 5)], history)
+    const after = rateLibrary([movie('a', 5), movie('b', 5), movie('fresh', 10)], history)
+    expect(after[0].id).toBe('fresh')
+    expect(after.find((m) => m.id === 'a')!.mu).toBe(before[0].mu)
+  })
+})
+
+describe('nextMatch', () => {
+  const library = rateLibrary(
+    ['a', 'b', 'c', 'd'].map((id) => movie(id, 5)),
+    [],
+  )
+
+  it('returns distinct films of the requested size', () => {
+    for (const size of [2, 3] as const) {
+      const set = nextMatch(library, [], size)!
+      expect(new Set(set.map((m) => m.id)).size).toBe(size)
+    }
+  })
+
+  it('avoids sets already played or skipped', () => {
+    const three = library.slice(0, 3)
+    const played = [match([three[0].id, three[1].id])]
+    const skipped = new Set([setKey([three[0].id, three[2].id])])
+    for (let i = 0; i < 30; i++) {
+      const set = nextMatch(three, played, 2, skipped)!
+      expect(setKey(set.map((m) => m.id))).toBe(setKey([three[1].id, three[2].id]))
+    }
+  })
+
+  it('returns null when the library is too small', () => {
+    expect(nextMatch(library.slice(0, 2), [], 3)).toBeNull()
+  })
+})

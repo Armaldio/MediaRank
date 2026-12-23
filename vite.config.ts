@@ -1,16 +1,47 @@
-import { defineConfig } from 'vite'
+import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
-import path from 'path'
+import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
-// https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [vue()],
-  build: {
-    sourcemap: true
-  },
+  plugins: [
+    vue(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'MovieRank',
+        short_name: 'MovieRank',
+        description: 'Rank your Floppy films through duels',
+        id: '/',
+        start_url: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#121212',
+        theme_color: '#121212',
+        icons: [
+          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/image\.tmdb\.org\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'posters',
+              // Only successful CORS responses: opaque ones count heavily against quota.
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 600, maxAgeSeconds: 30 * 24 * 3600 },
+            },
+          },
+        ],
+      },
+    }),
+  ],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
 })

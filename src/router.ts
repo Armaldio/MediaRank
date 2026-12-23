@@ -1,0 +1,24 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from './stores/auth'
+import Compare from './views/Compare.vue'
+import Login from './views/Login.vue'
+import Rankings from './views/Rankings.vue'
+import Settings from './views/Settings.vue'
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', component: Compare },
+    { path: '/rankings', component: Rankings },
+    { path: '/settings', component: Settings },
+    { path: '/login', component: Login, meta: { guest: true } },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ],
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.initialize()
+  if (!auth.user && !to.meta.guest) return '/login'
+  if (auth.user && to.meta.guest) return '/'
+})

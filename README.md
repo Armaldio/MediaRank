@@ -1,5 +1,44 @@
-# Vue 3 + TypeScript + Vite
+# MovieRank
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Rank the films of your [Floppy](https://github.com/dannyvfilms/Floppy) library through duels and top 3s.
+Installable PWA, built for phones. Vue 3, TypeScript, Vite, Pinia, Supabase.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+## How ratings work
+
+Ratings use [OpenSkill](https://github.com/philihp/openskill.js) and are never stored: each device
+rebuilds them from the Floppy ratings and the match history.
+
+| Film                  | Initial `mu`                       | Initial `sigma` |
+| --------------------- | ---------------------------------- | --------------- |
+| Rated `s` out of 10   | `25 + (s − 5) × 2.5`               | `25/6`          |
+| Unrated               | the value for your median rating   | `25/3`          |
+
+Unrated films are listed apart until their first match. A film added or re-rated in Floppy is picked
+up at the next sync (app start, return to the app, or **Sync now**).
+
+## Deploy
+
+Floppy sends no CORS headers, so the browser goes through the `floppy` Edge Function.
+**The Floppy instance must be reachable from where that function runs**: a public address
+(reverse proxy, tunnel) for hosted Supabase. A LAN or Tailscale-only address will not work there.
+
+```sh
+supabase link --project-ref <ref>
+supabase db push
+cp supabase/functions/.env.example supabase/functions/.env   # set FLOPPY_URL
+supabase secrets set --env-file supabase/functions/.env
+supabase functions deploy floppy
+```
+
+Build the front-end with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), then
+paste your Floppy API token in **Settings**.
+
+## Develop
+
+```sh
+pnpm install
+pnpm exec supabase start
+pnpm exec supabase functions serve --env-file supabase/functions/.env
+pnpm dev
+pnpm test && pnpm build
+```

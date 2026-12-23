@@ -1,0 +1,178 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { rateLibrary } from '@/lib/rating'
+import type { Match, Mode, Movie } from '@/lib/types'
+import { fetchLibrary, type FloppyError } from '@/services/floppy'
+import { supabase } from '@/services/supabase'
+
+const STALE_AFTER = 5 * 60_000
+/** Supabase returns at most this many rows per request. */
+const PAGE = 1000
+
+export const useRankingStore = defineStore(
+  'ranking',
+  () => {
+    const owner = ref<string | null>(null)
+    const movies = ref<Movie[]>([])
+    const matches = ref<Match[]>([])
+    /** Outbox: ids not yet uploaded, and ids not yet deleted server-side. */
+    const pending = ref<string[]>([])
+    const deleted = ref<string[]>([])
+    const syncedAt = ref<number | null>(null)
+    const mode = ref<Mode>(2)
+
+    const syncing = ref(false)
+    const error = ref<FloppyError | null>(null)
+    /** Matches made in this session, for undo. */
+    const undoable = ref<string[]>([])
+
+    const ranked = computed(() => rateLibrary(movies.value, matches.value))
+
+    function reset(userId: string | null) {
+      owner.value = userId
+      movies.value = []
+      matches.value = []
+      pending.value = []
+      deleted.value = []
+      undoable.value = []
+      syncedAt.value = null
+      error.value = null
+    }
+
+    /** Signing out clears the device, unless matches still have to be uploaded. */
+    function release() {
+      if (!pending.value.length && !deleted.value.length) reset(null)
+    }
+
+    /** Local data belongs to one account. */
+    function claim(userId: string) {
+      if (owner.value !== userId) reset(userId)
+    }
+
+    async function syncLibrary() {
+      const userId = owner.value
+      const result = await fetchLibrary()
+      if (owner.value !== userId) return
+      if ('error' in result) {
+        error.value = result.error
+        return
+      }
+      error.value = null
+      movies.value = result.movies
+      syncedAt.value = Date.now()
+    }
+
+    async function pushAndPull() {
+      const userId = owner.value
+      if (!userId) return
+
+      const outbox = matches.value.filter((m) => pending.value.includes(m.id))
+      if (outbox.length) {
+        const { error } = await supabase.from('matches').upsert(
+          outbox.map((m) => ({
+            id: m.id,
+            user_id: userId,
+            ranking: m.ranking,
+            created_at: m.createdAt,
+          })),
+          { onConflict: 'id', ignoreDuplicates: true },
+        )
+        if (error) throw error
+        const sent = new Set(outbox.map((m) => m.id))
+        pending.value = pending.value.filter((id) => !sent.has(id))
+      }
+
+      // Read after the upload so that an undo made meanwhile is included.
+      const removals = deleted.value.slice(0, 100)
+      if (removals.length) {
+        const { error } = await supabase.from('matches').delete().in('id', removals)
+        if (error) throw error
+        deleted.value = deleted.value.filter((id) => !removals.includes(id))
+      }
+
+      const remote: Match[] = []
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from('matches')
+          .select('id, ranking, created_at')
+          .order('created_at')
+          .order('id')
+          .range(from, from + PAGE - 1)
+        if (error) throw error
+        remote.push(...data.map((m) => ({ id: m.id, ranking: m.ranking, createdAt: m.created_at })))
+        if (data.length < PAGE) break
+      }
+      if (owner.value !== userId) return
+
+      const known = new Set(remote.map((m) => m.id))
+      const gone = new Set(deleted.value)
+      matches.value = [
+        ...remote,
+        ...matches.value.filter((m) => pending.value.includes(m.id) && !known.has(m.id)),
+      ].filter((m) => !gone.has(m.id))
+    }
+
+    let queue = Promise.resolve()
+    /** Serialised; a failure keeps the outbox for the next attempt. */
+    function syncMatches() {
+      queue = queue.then(pushAndPull).catch((e) => console.warn('Match sync postponed', e))
+      return queue
+    }
+
+    async function syncLibraryIfDue(force: boolean) {
+      const stale = !syncedAt.value || Date.now() - syncedAt.value > STALE_AFTER
+      if (syncing.value || !(force || stale)) return
+      syncing.value = true
+      try {
+        await syncLibrary()
+      } finally {
+        syncing.value = false
+      }
+    }
+
+    /** Matches are always flushed, even while a library sync is already running. */
+    async function sync({ force = false } = {}) {
+      await Promise.all([syncMatches(), syncLibraryIfDue(force)])
+    }
+
+    function record(ranking: string[]) {
+      const match = { id: crypto.randomUUID(), ranking, createdAt: new Date().toISOString() }
+      matches.value = [...matches.value, match]
+      pending.value.push(match.id)
+      undoable.value.push(match.id)
+      void syncMatches()
+    }
+
+    /** Removes the last match of this session and returns its films. */
+    function undo(): string[] | null {
+      const id = undoable.value.pop()
+      const match = matches.value.find((m) => m.id === id)
+      if (!match) return null
+      matches.value = matches.value.filter((m) => m.id !== match.id)
+      pending.value = pending.value.filter((p) => p !== match.id)
+      deleted.value.push(match.id)
+      void syncMatches()
+      return match.ranking
+    }
+
+    return {
+      owner,
+      movies,
+      matches,
+      pending,
+      deleted,
+      syncedAt,
+      mode,
+      syncing,
+      error,
+      undoable,
+      ranked,
+      claim,
+      release,
+      sync,
+      record,
+      undo,
+    }
+  },
+  { persist: { pick: ['owner', 'movies', 'matches', 'pending', 'deleted', 'syncedAt', 'mode'] } },
+)
