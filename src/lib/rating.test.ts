@@ -1,3 +1,4 @@
+import { rate, rating } from 'openskill'
 import { describe, expect, it } from 'vitest'
 import { nextMatch, setKey } from './pairing'
 import { isUnranked, rateLibrary, unratedPrior } from './rating'
@@ -40,6 +41,15 @@ describe('rateLibrary', () => {
   it('orders all three films of a top 3', () => {
     const movies = [movie('a', null), movie('b', null), movie('c', null)]
     expect(order(movies, [match(['c', 'a', 'b'])])).toEqual(['c', 'a', 'b'])
+  })
+
+  it('rates a top 3 as one three-player match, not as separate duels', () => {
+    const movies = [movie('a', null), movie('b', null), movie('c', null)]
+    const [first, second, third] = rateLibrary(movies, [match(['a', 'b', 'c'])])
+    const expected = rate([[rating()], [rating()], [rating()]])
+    expect([first, second, third].map((m) => [m.matches, m.mu, m.sigma])).toEqual(
+      expected.map(([r]) => [1, r.mu, r.sigma]),
+    )
   })
 
   it('lets matches override the initial rating', () => {

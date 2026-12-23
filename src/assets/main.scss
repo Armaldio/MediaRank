@@ -190,61 +190,121 @@ button {
   }
 }
 
-.cards {
+.rank-list {
   flex: 1;
+  min-height: 0;
   display: grid;
+  grid-template-rows: repeat(3, minmax(0, 180px));
   align-content: center;
-  align-items: start;
   gap: 10px;
+  list-style: none;
 }
 
-.cards-2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.rank-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+
+  img {
+    pointer-events: none;
+  }
 }
 
-.cards-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.sorting .rank-row:not(.dragged) {
+  transition: transform 0.18s ease-out;
 }
 
-.card {
+.rank-row.dragged {
+  z-index: 2;
+  border-color: var(--accent);
+  box-shadow: 0 12px 30px #0007;
+  cursor: grabbing;
+}
+
+.rank-art {
+  position: relative;
+  flex: none;
+  height: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+
+  .poster {
+    height: 100%;
+  }
+
+  .poster-empty {
+    font-size: 0;
+  }
+}
+
+.rank-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  background: none;
-  text-align: center;
+  gap: 2px;
+}
 
-  &:active .card-art {
-    transform: scale(0.97);
-  }
+.rank-title,
+.rank-synopsis {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 
-  &.picked .card-art {
-    outline: 3px solid var(--accent);
+.rank-title {
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.rank-synopsis {
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.grip {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+@media (max-height: 720px) {
+  .rank-synopsis {
+    display: none;
   }
 }
 
-.card-art {
-  position: relative;
-  width: 100%;
-  border-radius: 12px;
-  transition: transform 0.1s;
-}
-
-.card-title {
-  font-weight: 600;
-  font-size: 0.9rem;
-  line-height: 1.25;
+.controls .validate {
+  flex: 1;
+  max-width: 220px;
+  min-height: 54px;
+  border-radius: 999px;
 }
 
 .place {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  top: 4px;
+  left: 4px;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-text);
@@ -379,23 +439,6 @@ button {
     right: 12px;
     background: #d64545;
   }
-}
-
-.slot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.info-button {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface);
-  font-weight: 700;
-  font-style: italic;
 }
 
 .sheet {

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import FilmSheet from '@/components/FilmSheet.vue'
 import KindPicker from '@/components/KindPicker.vue'
-import Poster from '@/components/Poster.vue'
+import RankList from '@/components/RankList.vue'
 import SwipeCard from '@/components/SwipeCard.vue'
 import { kindOf } from '@/lib/kind'
 import { nextMatch, setKey } from '@/lib/pairing'
@@ -18,8 +18,6 @@ const opened = ref<string | null>(null)
 const current = ref<string[]>([])
 /** Bumped for each match, so that a film drawn twice gets a fresh card. */
 const round = ref(0)
-/** Ids tapped so far, best first (top 3 only). */
-const picks = ref<string[]>([])
 const skipped = new Set<string>()
 
 const byId = computed(() => new Map(ranking.ranked.map((m) => [m.id, m])))
@@ -30,7 +28,6 @@ watch(current, (ids) => ids.forEach((id) => void pages.load(id)))
 
 function draw() {
   round.value++
-  picks.value = []
   const next = nextMatch(ranking.visible, ranking.matches, ranking.mode, skipped)
   current.value = next?.map((m) => m.id) ?? []
 }
@@ -45,21 +42,16 @@ watch(
   { immediate: true },
 )
 
+/** Duel: the chosen film beats the other one. */
 function choose(id: string) {
-  if (ranking.mode === 2) {
-    ranking.record([id, ...current.value.filter((other) => other !== id)])
-    return draw()
-  }
-  if (picks.value.includes(id)) {
-    picks.value = picks.value.filter((p) => p !== id)
-    return
-  }
-  picks.value.push(id)
-  // The third place is implied by the first two.
-  if (picks.value.length === 2) {
-    ranking.record([...picks.value, ...current.value.filter((c) => !picks.value.includes(c))])
-    draw()
-  }
+  ranking.record([id, ...current.value.filter((other) => other !== id)])
+  draw()
+}
+
+/** Top 3: the list, as ordered by the user, is one three-player match. */
+function validate() {
+  ranking.record([...current.value])
+  draw()
 }
 
 /** Swiping a card away means the other film wins. */
@@ -82,7 +74,6 @@ function skip() {
 function undo() {
   const previous = ranking.undo()
   if (!previous) return
-  picks.value = []
   ranking.mode = previous.length as Mode
   ranking.kind = kindOf(previous[0])
   round.value++
@@ -113,26 +104,20 @@ function undo() {
         />
         <span class="versus" aria-hidden="true">VS</span>
       </div>
-      <div v-else class="cards cards-3">
-        <div v-for="film in films" :key="film.id" class="slot">
-          <button class="card" :class="{ picked: picks.includes(film.id) }" @click="choose(film.id)">
-            <span class="card-art">
-              <Poster :src="film.poster" :title="film.title" />
-              <span v-if="picks.includes(film.id)" class="place">{{
-                picks.indexOf(film.id) + 1
-              }}</span>
-            </span>
-            <span class="card-title">{{ film.title }}</span>
-            <span class="muted">{{ film.year }}</span>
-          </button>
-          <button class="info-button" :aria-label="`About ${film.title}`" @click="opened = film.id">
-            i
-          </button>
-        </div>
-      </div>
+      <RankList
+        v-else
+        :key="round"
+        :films="films"
+        :details="(id) => pages.cache[id]?.details"
+        @reorder="current = $event"
+        @open="opened = $event"
+      />
       <div class="controls">
         <button class="round" aria-label="Undo" :disabled="!ranking.undoable.length" @click="undo">
           <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+        </button>
+        <button v-if="ranking.mode === 3" class="button validate" @click="validate">
+          Validate
         </button>
         <button class="round" aria-label="Skip" @click="skip">
           <svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>

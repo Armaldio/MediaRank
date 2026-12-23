@@ -13,6 +13,9 @@ rebuilds them from the Floppy ratings and the match history.
 | Rated `s` out of 10   | `25 + (s − 5) × 2.5`               | `25/6`          |
 | Unrated               | the value for your median rating   | `25/3`          |
 
+A duel is a two-player match. In a top 3 you drag the three films into order, then validate: it is
+rated as a single three-player match (Plackett-Luce, the OpenSkill default).
+
 Unrated films are listed apart until their first match. A film added or re-rated in Floppy is picked
 up at the next sync (app start, return to the app, or **Sync now**).
 
