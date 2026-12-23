@@ -3,12 +3,15 @@ import { computed, ref, watch } from 'vue'
 import { artwork, people, summary } from '@/lib/describe'
 import type { RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
+import { useRankingStore } from '@/stores/ranking'
 
 const props = defineProps<{ film: RankedMovie; details?: Details; unavailable?: boolean }>()
 const emit = defineEmits<{ prefer: []; reject: []; open: [] }>()
 
 /** Horizontal distance, in pixels, from which a swipe counts. */
 const THRESHOLD = 90
+
+const ranking = useRankingStore()
 
 const broken = ref(false)
 const loaded = ref(false)
@@ -87,7 +90,10 @@ function cancel() {
       @load="loaded = true"
       @error="broken = true"
     />
-    <span v-if="film.score !== null" class="badge">★ {{ film.score }}</span>
+    <span v-if="!ranking.hideScores" class="badge">
+      {{ film.value.toFixed(1) }}
+      <small v-if="film.score !== null">★ {{ film.score }}</small>
+    </span>
     <div class="swipe-text">
       <h2>{{ film.title }}</h2>
       <p class="meta">

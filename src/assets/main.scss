@@ -981,3 +981,41 @@ button {
     height: 6px;
   }
 }
+
+.badge small,
+.rank-score small {
+  margin-left: 4px;
+  font-size: 0.75em;
+  font-weight: 600;
+}
+
+.badge {
+  color: #fff;
+
+  small {
+    color: #ffd46b;
+  }
+}
+
+.rank-score {
+  color: var(--accent);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.panel.toggle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+
+  input {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--accent);
+  }
+}

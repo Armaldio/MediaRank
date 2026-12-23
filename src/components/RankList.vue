@@ -6,12 +6,15 @@ import { summary } from '@/lib/describe'
 import { move } from '@/lib/move'
 import type { RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
+import { useRankingStore } from '@/stores/ranking'
 
 const props = defineProps<{ films: RankedMovie[]; details: (id: string) => Details | undefined }>()
 const emit = defineEmits<{ reorder: [ids: string[]]; open: [id: string] }>()
 
 /** Vertical distance, in pixels, under which a press is a tap. */
 const TAP = 8
+
+const ranking = useRankingStore()
 
 const list = ref<HTMLElement>()
 const drag = ref<{ id: string; from: number; dy: number; step: number } | null>(null)
@@ -97,7 +100,10 @@ function nudge(from: number, offset: number) {
         <span class="rank-title">{{ film.title }}</span>
         <span class="muted">
           {{ summary(film, details(film.id)) }}
-          <template v-if="film.score !== null"> · ★&nbsp;{{ film.score }}</template>
+        </span>
+        <span v-if="!ranking.hideScores" class="rank-score">
+          {{ film.value.toFixed(1) }}
+          <small v-if="film.score !== null">★&nbsp;{{ film.score }}</small>
         </span>
         <span class="muted">{{ details(film.id)?.genres.slice(0, 3).join(', ') }}</span>
         <span class="rank-synopsis">{{ details(film.id)?.synopsis }}</span>

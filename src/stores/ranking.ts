@@ -28,6 +28,8 @@ export const useRankingStore = defineStore(
     const mode = ref<Mode | 'cup'>(2)
     /** How far down the ranking matches are drawn from; 0 is everything. */
     const scope = ref(0)
+    /** Judge without seeing any score on the match screens. */
+    const hideScores = ref(false)
     /** The tournament in progress of each kind, on this device only. */
     const cups = ref<Partial<Record<Kind, Cup>>>({})
     const chosenKind = ref<Kind>('movie')
@@ -222,6 +224,7 @@ export const useRankingStore = defineStore(
       syncedAt,
       mode,
       scope,
+      hideScores,
       cups,
       pool,
       chosenKind,
@@ -253,6 +256,7 @@ export const useRankingStore = defineStore(
         'revision',
         'mode',
         'scope',
+        'hideScores',
         'cups',
         'chosenKind',
       ],

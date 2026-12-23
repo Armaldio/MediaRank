@@ -35,8 +35,13 @@ function draw() {
   round.value++
   const inPool = new Set(ranking.pool.map((m) => m.id))
   const ready = upcoming.length === ranking.mode && upcoming.every((id) => inPool.has(id))
-  current.value = ready ? upcoming : pickIds(ranking.pool)
+  current.value = byRank(ready ? upcoming : pickIds(ranking.pool))
   prepare()
+}
+
+/** Best first: the starting order of a top 3, and which duel card is on top. */
+function byRank(ids: string[]) {
+  return ranking.ranked.filter((m) => ids.includes(m.id)).map((m) => m.id)
 }
 
 function pickIds(titles: typeof ranking.visible) {

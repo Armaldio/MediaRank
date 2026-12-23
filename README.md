@@ -22,6 +22,10 @@ each have their own ranking. Single episodes and the watchlist are left out.
 The **Progress** tab shows, per type: the share of titles compared and settled (5 matches or more),
 matches per day or week, and who moved in the last 7 days.
 
+The better ranked title of a match comes first, so a top 3 starts in the current order. Cards show
+the value in the ranking and the Floppy rating; **Hide scores** in Settings removes both from the
+match screens.
+
 Matches can be drawn from everything, or from your top 20 or 50 only. **Cup** is a knock-out
 tournament of 16 titles drawn from that selection; its duels count like any other, and the bracket
 stays on the device.

@@ -19,7 +19,13 @@ const cup = computed(() => {
   return saved?.entrants.every((id) => byId.value.has(id)) ? saved : null
 })
 const state = computed(() => cup.value && bracket(cup.value, ranking.matches))
-const films = computed(() => state.value?.pair?.flatMap((id) => byId.value.get(id) ?? []) ?? [])
+/** The better ranked title is on top. */
+const films = computed(
+  () =>
+    state.value?.pair
+      ?.flatMap((id) => byId.value.get(id) ?? [])
+      .sort((a, b) => b.mu - a.mu) ?? [],
+)
 const champion = computed(() => byId.value.get(state.value?.champion ?? ''))
 
 const roundName = (titles: number) =>

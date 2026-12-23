@@ -122,6 +122,11 @@ function exportCsv() {
       </template>
     </div>
 
+    <label class="panel toggle">
+      Hide scores
+      <input v-model="ranking.hideScores" type="checkbox" role="switch" />
+    </label>
+
     <div class="panel">
       <h2>{{ auth.user?.email }}</h2>
       <button class="button ghost" :disabled="!ranking.movies.length" @click="exportCsv">

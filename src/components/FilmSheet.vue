@@ -3,9 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import Poster from './Poster.vue'
 import type { RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
+import { useRankingStore } from '@/stores/ranking'
 
 const props = defineProps<{ film: RankedMovie; details?: Details; choosable?: boolean }>()
 const emit = defineEmits<{ close: []; choose: [] }>()
+const ranking = useRankingStore()
 const dialog = ref<HTMLDialogElement>()
 onMounted(() => dialog.value?.showModal())
 
@@ -35,7 +37,10 @@ const facts = computed(() => {
     ['Studios', d.studios.join(', ')],
     ['Collection', d.collection ?? ''],
     ['Rated', d.certification ?? ''],
-    ['Public score', d.publicScore === null ? '' : String(d.publicScore)],
+    [
+      'Public score',
+      d.publicScore === null || ranking.hideScores ? '' : String(d.publicScore),
+    ],
   ].filter(([, value]) => value)
 })
 </script>
@@ -51,7 +56,12 @@ const facts = computed(() => {
             <h2>{{ film.title }}</h2>
             <p class="meta">
               {{
-                [film.year, details?.runtime, film.score !== null && `★ ${film.score}`]
+                [
+                  film.year,
+                  details?.runtime,
+                  !ranking.hideScores && film.value.toFixed(1),
+                  !ranking.hideScores && film.score !== null && `★ ${film.score}`,
+                ]
                   .filter(Boolean)
                   .join(' · ')
               }}
