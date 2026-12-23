@@ -32,9 +32,14 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'posters',
-              // Only successful CORS responses: opaque ones count heavily against quota.
-              cacheableResponse: { statuses: [200] },
-              expiration: { maxEntries: 600, maxAgeSeconds: 30 * 24 * 3600 },
+              // Posters are loaded without CORS (TMDB does not always send the header),
+              // so responses are opaque. Those weigh heavily on the quota: keep few.
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: {
+                maxEntries: 60,
+                maxAgeSeconds: 30 * 24 * 3600,
+                purgeOnQuotaError: true,
+              },
             },
           },
         ],

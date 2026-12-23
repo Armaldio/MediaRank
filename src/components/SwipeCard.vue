@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import Poster from './Poster.vue'
 import type { RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
 
@@ -60,6 +59,7 @@ function cancel() {
 <template>
   <article
     class="swipe"
+    :class="{ moved: x !== 0 }"
     :style="style"
     tabindex="0"
     role="button"
@@ -70,25 +70,28 @@ function cancel() {
     @pointercancel="cancel"
     @keydown.enter="emit('open')"
   >
-    <img v-if="details?.backdrop" class="swipe-back" :src="details.backdrop" alt="" />
-    <div class="swipe-poster"><Poster :src="film.poster" :title="film.title" /></div>
+    <img
+      v-if="details?.backdrop || film.poster"
+      class="swipe-art"
+      :class="{ portrait: !details?.backdrop }"
+      :src="details?.backdrop ?? film.poster!"
+      alt=""
+    />
+    <span v-if="film.score !== null" class="badge">★ {{ film.score }}</span>
     <div class="swipe-text">
       <h2>{{ film.title }}</h2>
-      <p class="muted">
+      <p class="meta">
         {{
-          [
-            details?.releaseDate?.slice(0, 4) ?? film.year,
-            details?.runtime,
-            film.score !== null && `★ ${film.score}`,
-          ]
+          [details?.releaseDate?.slice(0, 4) ?? film.year, details?.runtime, details?.directors[0]]
             .filter(Boolean)
             .join(' · ')
         }}
       </p>
       <template v-if="details">
-        <p v-if="details.genres.length" class="genres">{{ details.genres.join(' · ') }}</p>
-        <p v-if="details.directors.length"><b>{{ details.directors.join(', ') }}</b></p>
-        <p class="muted">{{ details.cast.slice(0, 3).map((p) => p.name).join(', ') }}</p>
+        <ul class="chips">
+          <li v-for="genre in details.genres.slice(0, 3)" :key="genre">{{ genre }}</li>
+        </ul>
+        <p class="cast-line">{{ details.cast.slice(0, 3).map((p) => p.name).join(', ') }}</p>
         <p class="synopsis">{{ details.synopsis }}</p>
       </template>
     </div>

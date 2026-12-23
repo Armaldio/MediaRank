@@ -104,6 +104,7 @@ function undo() {
           @reject="reject(film.id)"
           @open="opened = film.id"
         />
+        <span class="versus" aria-hidden="true">VS</span>
       </div>
       <div v-else class="cards cards-3">
         <div v-for="film in films" :key="film.id" class="slot">
@@ -122,9 +123,13 @@ function undo() {
           </button>
         </div>
       </div>
-      <div class="actions">
-        <button class="button ghost" :disabled="!ranking.undoable.length" @click="undo">Undo</button>
-        <button class="button ghost" @click="skip">Skip</button>
+      <div class="controls">
+        <button class="round" aria-label="Undo" :disabled="!ranking.undoable.length" @click="undo">
+          <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+        </button>
+        <button class="round" aria-label="Skip" @click="skip">
+          <svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>
+        </button>
       </div>
     </template>
 

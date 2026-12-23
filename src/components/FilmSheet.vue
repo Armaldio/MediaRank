@@ -32,19 +32,23 @@ const facts = computed(() => {
 <template>
   <dialog ref="dialog" class="sheet" @close="emit('close')">
     <div class="sheet-body">
-      <img v-if="details?.backdrop" class="sheet-back" :src="details.backdrop" alt="" />
-      <header class="sheet-head">
-        <div class="sheet-poster"><Poster :src="film.poster" :title="film.title" /></div>
-        <div>
-          <h2>{{ film.title }}</h2>
-          <p class="muted">
-            {{
-              [film.year, details?.runtime, film.score !== null && `★ ${film.score}`]
-                .filter(Boolean)
-                .join(' · ')
-            }}
-          </p>
-          <p class="genres">{{ details?.genres.join(' · ') }}</p>
+      <header class="hero" :class="{ plain: !details?.backdrop }">
+        <img v-if="details?.backdrop" class="hero-art" :src="details.backdrop" alt="" />
+        <div class="hero-content">
+          <div class="sheet-poster"><Poster :src="film.poster" :title="film.title" /></div>
+          <div>
+            <h2>{{ film.title }}</h2>
+            <p class="meta">
+              {{
+                [film.year, details?.runtime, film.score !== null && `★ ${film.score}`]
+                  .filter(Boolean)
+                  .join(' · ')
+              }}
+            </p>
+            <ul class="chips">
+              <li v-for="genre in details?.genres" :key="genre">{{ genre }}</li>
+            </ul>
+          </div>
         </div>
       </header>
       <template v-if="details">
