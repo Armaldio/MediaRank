@@ -835,3 +835,85 @@ button {
 .hero.plain .hero-content {
   padding-top: 4px;
 }
+
+.progress-head {
+  display: flex;
+  justify-content: center;
+}
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  strong {
+    font-size: 1.5rem;
+  }
+}
+
+.track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--accent);
+  }
+}
+
+.bars {
+  display: flex;
+  gap: 2px;
+  height: 120px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The whole column is the target, not just the visible bar. */
+.bar {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border: 0;
+  background: none;
+
+  span {
+    width: 100%;
+    max-width: 24px;
+    border-radius: 4px 4px 0 0;
+    background: var(--accent);
+  }
+
+  &.picked {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+}
+
+.move {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &.up {
+    color: light-dark(#0f7a3d, #43c678);
+  }
+
+  &.down {
+    color: light-dark(#b32d2d, #ff7b7b);
+  }
+}

@@ -50,6 +50,10 @@ onUnmounted(() => {
       <svg viewBox="0 0 24 24"><path d="M4 20v-7h4v7M10 20V4h4v16M16 20v-10h4v10" /></svg>
       Ranking
     </router-link>
+    <router-link to="/progress">
+      <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>
+      Progress
+    </router-link>
     <router-link to="/settings">
       <svg viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="3" />

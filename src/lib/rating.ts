@@ -36,42 +36,82 @@ export function unratedPrior(movies: Movie[]): Rating {
   return { mu: muFromScore(median), sigma: SIGMA }
 }
 
-/**
- * Ratings are never stored: they are the Floppy priors with the match history
- * replayed on top. A new film or an edited rating is therefore picked up by the
- * next library sync without any migration.
- */
-export function rateLibrary(movies: Movie[], matches: Match[]): RankedMovie[] {
+const byDate = (a: Match, b: Match) =>
+  a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+
+/** Sorting an already sorted history would cost more than checking it. */
+const chronological = (matches: Match[]) =>
+  matches.every((m, i) => i === 0 || byDate(matches[i - 1], m) <= 0)
+    ? matches
+    : [...matches].sort(byDate)
+
+function priors(movies: Movie[]) {
   // Each kind has its own median: games are not rated like films.
   const unrated = Object.fromEntries(
     KINDS.map((kind) => [kind, unratedPrior(movies.filter((m) => kindOf(m.id) === kind))]),
   )
-  const table = new Map<string, RankedMovie>()
-  for (const movie of movies) {
-    const prior =
-      movie.score === null ? unrated[kindOf(movie.id)] : { mu: muFromScore(movie.score), sigma: RATED_SIGMA }
-    table.set(movie.id, { ...movie, ...prior, matches: 0, value: 0 })
-  }
-
-  const chronological = [...matches].sort(
-    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  return new Map<string, RankedMovie>(
+    movies.map((movie) => {
+      const prior =
+        movie.score === null
+          ? unrated[kindOf(movie.id)]
+          : { mu: muFromScore(movie.score), sigma: RATED_SIGMA }
+      return [movie.id, { ...movie, ...prior, matches: 0, value: valueFromMu(prior.mu) }]
+    }),
   )
-  for (const match of chronological) {
-    // Films that left the library are dropped; the others keep their order.
-    const players = match.ranking.flatMap((id) => table.get(id) ?? [])
-    if (players.length < 2) continue
-    const results = rate(players.map((p) => [rating({ mu: p.mu, sigma: p.sigma })]))
-    players.forEach((player, i) => {
-      player.mu = results[i][0].mu
-      player.sigma = results[i][0].sigma
-      player.matches++
-    })
-  }
-
-  const ranked = [...table.values()]
-  for (const movie of ranked) movie.value = valueFromMu(movie.mu)
-  return ranked.sort((a, b) => b.mu - a.mu || a.sigma - b.sigma || a.title.localeCompare(b.title))
 }
+
+/** Entries are replaced, not edited: earlier results stay as they were. */
+function play(table: Map<string, RankedMovie>, match: Match) {
+  // Films that left the library are dropped; the others keep their order.
+  const players = match.ranking.flatMap((id) => table.get(id) ?? [])
+  if (players.length < 2) return
+  const results = rate(players.map((p) => [rating({ mu: p.mu, sigma: p.sigma })]))
+  players.forEach((player, i) => {
+    const [{ mu, sigma }] = results[i]
+    table.set(player.id, {
+      ...player,
+      mu,
+      sigma,
+      matches: player.matches + 1,
+      value: valueFromMu(mu),
+    })
+  })
+}
+
+/**
+ * Ratings are never stored: they are the Floppy priors with the match history
+ * replayed on top. A new film or an edited rating is therefore picked up by the
+ * next library sync without any migration.
+ *
+ * The returned function remembers its last result: when the history has only
+ * grown at its end, just the new matches are played.
+ */
+export function createRater() {
+  let last:
+    | { movies: Movie[]; ids: string[]; table: Map<string, RankedMovie>; ranked: RankedMovie[] }
+    | undefined
+
+  return (movies: Movie[], matches: Match[]): RankedMovie[] => {
+    const history = chronological(matches)
+    const appended =
+      last?.movies === movies && last.ids.every((id, i) => history[i]?.id === id)
+    const played = appended ? last!.ids.length : 0
+    if (appended && played === history.length) return last!.ranked
+
+    const table = appended ? last!.table : priors(movies)
+    for (let i = played; i < history.length; i++) play(table, history[i])
+
+    const ranked = [...table.values()].sort(
+      (a, b) => b.mu - a.mu || a.sigma - b.sigma || a.title.localeCompare(b.title),
+    )
+    last = { movies, ids: history.map((m) => m.id), table, ranked }
+    return ranked
+  }
+}
+
+/** The whole history, from scratch. */
+export const rateLibrary = (movies: Movie[], matches: Match[]) => createRater()(movies, matches)
 
 /** A film with neither a Floppy rating nor a match has no position yet. */
 export const isUnranked = (movie: RankedMovie) => movie.score === null && movie.matches === 0

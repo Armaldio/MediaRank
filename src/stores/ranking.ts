@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { kindOf, KINDS, type Kind } from '@/lib/kind'
-import { rateLibrary } from '@/lib/rating'
+import { createRater } from '@/lib/rating'
 import type { Match, Mode, Movie } from '@/lib/types'
 import { uuid } from '@/lib/uuid'
 import { fetchLibrary, type FloppyError } from '@/services/floppy'
@@ -16,8 +16,9 @@ export const useRankingStore = defineStore(
   'ranking',
   () => {
     const owner = ref<string | null>(null)
-    const movies = ref<Movie[]>([])
-    const matches = ref<Match[]>([])
+    // Both lists are replaced, never edited in place: no deep reactivity needed.
+    const movies = shallowRef<Movie[]>([])
+    const matches = shallowRef<Match[]>([])
     /** Outbox: ids not yet uploaded, and ids not yet deleted server-side. */
     const pending = ref<string[]>([])
     const deleted = ref<string[]>([])
@@ -31,7 +32,8 @@ export const useRankingStore = defineStore(
     /** Matches made in this session, for undo. */
     const undoable = ref<string[]>([])
 
-    const ranked = computed(() => rateLibrary(movies.value, matches.value))
+    const rater = createRater()
+    const ranked = computed(() => rater(movies.value, matches.value))
     const kinds = computed(() => KINDS.filter((k) => movies.value.some((m) => kindOf(m.id) === k)))
     /** The selected kind, or the first one the library actually has. */
     const kind = computed({
@@ -80,7 +82,8 @@ export const useRankingStore = defineStore(
       syncedAt.value = Date.now()
     }
 
-    async function pushAndPull() {
+    /** Uploads what this device did. */
+    async function push() {
       const userId = owner.value
       if (!userId) return
 
@@ -107,6 +110,12 @@ export const useRankingStore = defineStore(
         if (error) throw error
         deleted.value = deleted.value.filter((id) => !removals.includes(id))
       }
+    }
+
+    /** Reads the whole history, to pick up what other devices did. */
+    async function pull() {
+      const userId = owner.value
+      if (!userId) return
 
       const remote: Match[] = []
       for (let from = 0; ; from += PAGE) {
@@ -132,10 +141,16 @@ export const useRankingStore = defineStore(
 
     let queue = Promise.resolve()
     /** Serialised; a failure keeps the outbox for the next attempt. */
-    function syncMatches() {
-      queue = queue.then(pushAndPull).catch((e) => console.warn('Match sync postponed', e))
+    function enqueue(job: () => Promise<void>) {
+      queue = queue.then(job).catch((e) => console.warn('Match sync postponed', e))
       return queue
     }
+    const pushMatches = () => enqueue(push)
+    const syncMatches = () =>
+      enqueue(async () => {
+        await push()
+        await pull()
+      })
 
     async function syncLibraryIfDue(force: boolean, check: boolean) {
       const stale = !syncedAt.value || Date.now() - syncedAt.value > STALE_AFTER
@@ -161,7 +176,7 @@ export const useRankingStore = defineStore(
       matches.value = [...matches.value, match]
       pending.value.push(match.id)
       undoable.value.push(match.id)
-      void syncMatches()
+      void pushMatches()
     }
 
     /** Removes the last match of this session and returns its films. */
@@ -172,7 +187,7 @@ export const useRankingStore = defineStore(
       matches.value = matches.value.filter((m) => m.id !== match.id)
       pending.value = pending.value.filter((p) => p !== match.id)
       deleted.value.push(match.id)
-      void syncMatches()
+      void pushMatches()
       return match.ranking
     }
 

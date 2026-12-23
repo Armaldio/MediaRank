@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import Compare from './views/Compare.vue'
 import Login from './views/Login.vue'
+import Progress from './views/Progress.vue'
 import Rankings from './views/Rankings.vue'
 import Settings from './views/Settings.vue'
 
@@ -10,6 +11,7 @@ export const router = createRouter({
   routes: [
     { path: '/', component: Compare },
     { path: '/rankings', component: Rankings },
+    { path: '/progress', component: Progress },
     { path: '/settings', component: Settings },
     { path: '/login', component: Login, meta: { guest: true } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
