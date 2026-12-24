@@ -1,0 +1,226 @@
+import { rate, rating } from 'openskill'
+import { describe, expect, it } from 'vitest'
+import { nextMatch, priority, setKey } from './pairing'
+import { createRater, rateLibrary, unratedPrior } from './rating'
+import type { Match, Movie } from './types'
+
+const movie = (name: string, score: number | null, kind = 'movie'): Movie => ({
+  id: `${kind}/x/${name}`,
+  score,
+  title: name,
+  year: null,
+  poster: null,
+  watchedAt: null,
+})
+const match = (names: string[], n = 1): Match => ({
+  id: String(n),
+  ranking: names.map((name) => `movie/x/${name}`),
+  createdAt: new Date(n * 1000).toISOString(),
+})
+const order = (movies: Movie[], matches: Match[] = []) =>
+  rateLibrary(movies, matches).map((m) => m.title)
+
+describe('rateLibrary', () => {
+  it('seeds films from their Floppy rating', () => {
+    const [top, bottom] = rateLibrary([movie('low', 3), movie('high', 9)], [])
+    expect([top.title, top.value, bottom.value]).toEqual(['high', 9, 3])
+  })
+
+  it('starts unrated films at the median rating, with more uncertainty', () => {
+    const movies = [movie('a', 6), movie('b', 8), movie('c', 9), movie('new', null)]
+    const unrated = rateLibrary(movies, []).find((m) => m.title === 'new')!
+    expect(unrated.value).toBe(8)
+    expect(unrated.sigma).toBeGreaterThan(rateLibrary(movies, [])[0].sigma)
+  })
+
+  it('falls back to the OpenSkill default when nothing is rated', () => {
+    expect(unratedPrior([movie('a', null)])).toEqual({ mu: 25, sigma: 25 / 3 })
+  })
+
+  it('brings both films of a tie closer together', () => {
+    const movies = [movie('low', 3), movie('high', 9)]
+    const [high, low] = rateLibrary(movies, [{ ...match(['low', 'high']), tie: true }])
+    expect(high.title).toBe('high')
+    expect(high.value).toBeLessThan(9)
+    expect(low.value).toBeGreaterThan(3)
+    expect([high.matches, low.matches]).toEqual([1, 1])
+  })
+
+  it('orders all three films of a top 3', () => {
+    const movies = [movie('a', null), movie('b', null), movie('c', null)]
+    expect(order(movies, [match(['c', 'a', 'b'])])).toEqual(['c', 'a', 'b'])
+  })
+
+  it('rates a top 3 as one three-player match, not as separate duels', () => {
+    const movies = [movie('a', null), movie('b', null), movie('c', null)]
+    const [first, second, third] = rateLibrary(movies, [match(['a', 'b', 'c'])])
+    const expected = rate([[rating()], [rating()], [rating()]])
+    expect([first, second, third].map((m) => [m.matches, m.mu, m.sigma])).toEqual(
+      expected.map(([r]) => [1, r.mu, r.sigma]),
+    )
+  })
+
+  it('lets matches override the initial rating', () => {
+    const movies = [movie('a', 7), movie('b', 6)]
+    const upsets = [1, 2, 3].map((n) => match(['b', 'a'], n))
+    expect(order(movies, upsets)).toEqual(['b', 'a'])
+  })
+
+  it('places unrated films in the middle of the ranking, not after it', () => {
+    const movies = [movie('a', 9), movie('z', 7), movie('low', 3), movie('m', null)]
+    expect(order(movies)).toEqual(['a', 'm', 'z', 'low'])
+  })
+
+  it('takes the median of each kind separately', () => {
+    const library = [movie('a', 9), movie('b', 3, 'game'), movie('new', null, 'game')]
+    expect(rateLibrary(library, []).find((m) => m.title === 'new')!.value).toBe(3)
+  })
+
+  it('re-applies history when the library changes', () => {
+    const history = [match(['a', 'gone', 'b'])]
+    const before = rateLibrary([movie('a', 5), movie('b', 5)], history)
+    const after = rateLibrary([movie('a', 5), movie('b', 5), movie('fresh', 10)], history)
+    expect(after[0].title).toBe('fresh')
+    expect(after.find((m) => m.title === 'a')!.mu).toBe(before[0].mu)
+  })
+})
+
+describe('nextMatch', () => {
+  const library = rateLibrary(
+    ['a', 'b', 'c', 'd'].map((id) => movie(id, 5)),
+    [],
+  )
+
+  it('returns distinct films of the requested size', () => {
+    for (const size of [2, 3] as const) {
+      const set = nextMatch(library, [], size)!
+      expect(new Set(set.map((m) => m.id)).size).toBe(size)
+    }
+  })
+
+  it('avoids sets already played or skipped', () => {
+    const three = library.slice(0, 3)
+    const played = [{ id: '1', ranking: [three[0].id, three[1].id], createdAt: '' }]
+    const skipped = new Set([setKey([three[0].id, three[2].id])])
+    for (let i = 0; i < 30; i++) {
+      const set = nextMatch(three, played, 2, skipped)!
+      expect(setKey(set.map((m) => m.id))).toBe(setKey([three[1].id, three[2].id]))
+    }
+  })
+
+  it('starts with what was finished recently, then what can reach the top', () => {
+    const now = Date.parse('2026-12-23')
+    const seen = (name: string, score: number, watchedAt: string | null) => ({
+      ...movie(name, score),
+      watchedAt,
+    })
+    // Twelve old titles rated low, and twelve low ones finished last week.
+    const many = (prefix: string, score: number, date: string | null) =>
+      Array.from({ length: 12 }, (_, i) => seen(`${prefix}${i}`, score, date))
+    const titles = rateLibrary(
+      [...many('old', 6, '2020-01-01'), ...many('new', 6, '2026-12-16')],
+      [],
+    )
+    const best = rateLibrary([...many('top', 9, null), ...many('flop', 2, null)], [])
+    for (let i = 0; i < 20; i++) {
+      const recent = nextMatch(titles, [], 2, new Set(), Math.random, now)!
+      expect(recent.every((m) => m.title.startsWith('new'))).toBe(true)
+      const high = nextMatch(best, [], 2, new Set(), Math.random, now)!
+      expect(high.every((m) => m.title.startsWith('top'))).toBe(true)
+    }
+  })
+
+  it('wants a title less once it has played', () => {
+    const [title] = library
+    expect(priority({ ...title, settled: 3 }, 0)).toBeLessThan(priority(title, 0))
+  })
+
+  it('returns null when the library is too small', () => {
+    expect(nextMatch(library.slice(0, 2), [], 3)).toBeNull()
+  })
+})
+
+describe('a new season', () => {
+  const series = (seasonsFinished?: string[]) => [
+    { ...movie('show', 7, 'tv'), seasonsFinished },
+    movie('other', 7, 'tv'),
+  ]
+  const duel = (n: number): Match => ({
+    id: String(n),
+    ranking: ['tv/x/other', 'tv/x/show'],
+    createdAt: new Date(Date.UTC(2026, 0, n)).toISOString(),
+  })
+  const show = (movies: Movie[], matches: Match[]) =>
+    rateLibrary(movies, matches).find((t) => t.title === 'show')!
+
+  it('makes a series that had played less sure, at the same value', () => {
+    const before = show(series(), [duel(1)])
+    const after = show(series(['2026-02-01']), [duel(1)])
+    expect([after.value, after.matches, after.settled]).toEqual([before.value, 1, 0])
+    expect(after.sigma).toBeGreaterThan(before.sigma)
+  })
+
+  it('lets the next match move it further', () => {
+    const later = duel(60)
+    const win = { ...later, ranking: ['tv/x/show', 'tv/x/other'] }
+    const before = show(series(), [duel(1), win])
+    const after = show(series(['2026-02-01']), [duel(1), win])
+    expect(after.value).toBeGreaterThan(before.value)
+    expect(after.settled).toBe(1)
+  })
+
+  it('changes nothing for seasons finished before its matches', () => {
+    expect(show(series(['2025-06-01']), [duel(1)])).toMatchObject({
+      sigma: show(series(), [duel(1)]).sigma,
+      settled: 1,
+    })
+  })
+
+  it('applies the same when matches are added one at a time', () => {
+    const movies = series(['2026-02-01'])
+    const rater = createRater()
+    rater(movies, [duel(1)])
+    expect(rater(movies, [duel(1), duel(60)])).toEqual(rateLibrary(movies, [duel(1), duel(60)]))
+  })
+})
+
+describe('seasons and their series', () => {
+  const season = (show: string, n: number) => ({
+    ...movie('', 8, 'tv'),
+    id: `season/x/${show}/${n}`,
+    title: `${show} ${n}`,
+  })
+  const movies = [
+    movie('a', 8, 'tv'),
+    movie('b', 8, 'tv'),
+    season('a', 1),
+    season('a', 2),
+    season('b', 1),
+  ]
+  const beats = (winner: string, loser: string, n = 1): Match => ({
+    id: String(n),
+    ranking: [`season/x/${winner}`, `season/x/${loser}`],
+    createdAt: new Date(n * 1000).toISOString(),
+  })
+  const get = (matches: Match[], title: string) =>
+    rateLibrary(movies, matches).find((t) => t.title === title)!
+
+  it('moves a series with its seasons, by half', () => {
+    const matches = [beats('a/1', 'b/1')]
+    const won = get(matches, 'a 1').value - 8
+    expect(get(matches, 'a').value - 8).toBeCloseTo(won / 2)
+    expect(get(matches, 'a').seasonShift).toBeCloseTo(won / 2)
+    expect(get(matches, 'b').value).toBeLessThan(8)
+  })
+
+  it('counts the latest watched season twice', () => {
+    const matches = [beats('a/1', 'b/1'), beats('b/1', 'a/2', 2)]
+    const first = get(matches, 'a 1').value - 8
+    const last = get(matches, 'a 2').value - 8
+    expect(get(matches, 'a').seasonShift).toBeCloseTo((first + 2 * last) / 3 / 2)
+  })
+
+  it('leaves a series alone while no season has played', () => {
+    expect(get([], 'a')).toMatchObject({ value: 8, seasonShift: 0 })
+  })
+})

@@ -1,22 +1,15 @@
-import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import piniaPluginPersistedstate from './pinia-plugin-persistedstate' // plugin import
+import persistedState from 'pinia-plugin-persistedstate'
+import { registerSW } from 'virtual:pwa-register'
+import { createApp } from 'vue'
 import App from './App.vue'
-import router from './router'
-import Toast from 'vue-toastification'
-import 'vue-toastification/dist/index.css'
-import './assets/styles/main.scss'
+import '@fontsource-variable/inter'
+import './assets/main.scss'
+import { router } from './router'
 
-const app = createApp(App)
+registerSW({ immediate: true })
+
 const pinia = createPinia()
-pinia.use(piniaPluginPersistedstate)
+pinia.use(persistedState)
 
-app.use(pinia)
-app.use(router)
-app.use(Toast, {
-  transition: "Vue-Toastification__bounce",
-  maxToasts: 3,
-  newestOnTop: true
-})
-
-app.mount('#app')
+createApp(App).use(pinia).use(router).mount('#app')

@@ -1,149 +1,69 @@
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import supabase from '../services/supabase'
-import { useToast } from 'vue-toastification'
-import type { User } from '@supabase/supabase-js'
+import { ref } from 'vue'
+import { supabase } from '@/services/supabase'
+
+type Account = { id: string; email?: string }
+
+const CACHE = 'account'
 
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref<User | null>(null)
-  const isLoading = ref(true)
-  const isInitialized = ref(false)
-  const toast = useToast()
+  const user = ref<Account | null>(null)
+  let ready: Promise<void> | null = null
 
-  const isAuthenticated = computed(() => !!user.value)
+  function setUser(next: Account | null) {
+    user.value = next && { id: next.id, email: next.email }
+    if (user.value) localStorage.setItem(CACHE, JSON.stringify(user.value))
+    else localStorage.removeItem(CACHE)
+  }
 
-  async function initialize() {
-    isLoading.value = true
-    try {
-      // Check for existing session
-      const { data: { session } } = await supabase.auth.getSession()
-      
-      if (session) {
-        user.value = session.user
-      }
-    } catch (error) {
-      console.error('Error initializing auth:', error)
-    } finally {
-      isLoading.value = false
-      isInitialized.value = true
-    }
+  async function restore() {
+    const { data, error } = await supabase.auth.getSession()
+    // Without network an expired session cannot be refreshed: stay signed in.
+    if (data.session || !isAuthRetryableFetchError(error)) setUser(data.session?.user ?? null)
+  }
 
-    // Set up auth state change listener
-    supabase.auth.onAuthStateChange((_event, session) => {
-      user.value = session?.user || null
+  /**
+   * A known account opens the app at once (also offline); the session is checked
+   * in the background.
+   */
+  function initialize() {
+    ready ??= (async () => {
+      supabase.auth.onAuthStateChange((event, session: Session | null) => {
+        if (session) setUser(session.user)
+        else if (event === 'SIGNED_OUT') setUser(null)
+      })
+      const cached = localStorage.getItem(CACHE)
+      if (!cached) return restore()
+      user.value = JSON.parse(cached)
+      void restore()
+    })()
+    return ready
+  }
+
+  async function signIn(email: string, password: string) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) throw error
+    setUser(data.user)
+  }
+
+  /** Returns false when the address still has to be confirmed. */
+  async function signUp(email: string, password: string) {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      // The confirmation link comes back to the app, wherever it is served from.
+      options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, location.origin).href },
     })
+    if (error) throw error
+    setUser(data.session?.user ?? null)
+    return Boolean(data.session)
   }
 
-  async function register(email: string, password: string) {
-    isLoading.value = true
-    try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password
-      })
-      
-      if (error) throw error
-      
-      user.value = data.user
-      toast.success('Registration successful!')
-      return true
-    } catch (error: any) {
-      console.error('Registration error:', error)
-      toast.error(error.message || 'Registration failed. Please try again.')
-      return false
-    } finally {
-      isLoading.value = false
-    }
+  async function signOut() {
+    await supabase.auth.signOut({ scope: 'local' })
+    setUser(null)
   }
 
-  async function login(email: string, password: string) {
-    isLoading.value = true
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password
-      })
-      
-      if (error) throw error
-      
-      user.value = data.user
-      toast.success('Login successful!')
-      return true
-    } catch (error: any) {
-      console.error('Login error:', error)
-      toast.error(error.message || 'Login failed. Please check your credentials.')
-      return false
-    } finally {
-      isLoading.value = false
-    }
-  }
-
-  async function logout() {
-    isLoading.value = true
-    try {
-      const { error } = await supabase.auth.signOut()
-      
-      if (error) throw error
-      
-      user.value = null
-      toast.success('Logout successful.')
-      return true
-    } catch (error: any) {
-      console.error('Logout error:', error)
-      toast.error(error.message || 'Logout failed. Please try again.')
-      return false
-    } finally {
-      isLoading.value = false
-    }
-  }
-
-  async function updateProfile(profile: Partial<User>) {
-    isLoading.value = true
-    try {
-      const { data, error } = await supabase.auth.updateUser(profile)
-      
-      if (error) throw error
-      
-      user.value = data.user
-      toast.success('Profile updated successfully!')
-      return true
-    } catch (error: any) {
-      console.error('Update profile error:', error)
-      toast.error(error.message || 'Failed to update profile. Please try again.')
-      return false
-    } finally {
-      isLoading.value = false
-    }
-  }
-
-  async function resetPassword(email: string) {
-    isLoading.value = true
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email)
-      
-      if (error) throw error
-      
-      toast.success('Password reset email sent!')
-      return true
-    } catch (error: any) {
-      console.error('Reset password error:', error)
-      toast.error(error.message || 'Failed to send reset email. Please try again.')
-      return false
-    } finally {
-      isLoading.value = false
-    }
-  }
-
-  return {
-    user,
-    isAuthenticated,
-    isLoading,
-    isInitialized,
-    initialize,
-    register,
-    login,
-    logout,
-    updateProfile,
-    resetPassword
-  }
+  return { user, initialize, signIn, signUp, signOut }
 })

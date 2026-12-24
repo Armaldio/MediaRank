@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 .env
 supabase/.temp/
+*.tsbuildinfo
+.env.*
+!.env.example
+supabase/.branches/
+supabase/functions/.env

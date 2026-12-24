@@ -1,0 +1,119 @@
+# Production deployment, from main only: database migrations and Edge Functions,
+# then the app on GitHub Pages. Pull requests only build and check the app.
+#
+# Needs Settings > Pages > Source "GitHub Actions" and the repository secrets
+# SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and SUPABASE_DB_PASSWORD, copied
+# from Doppler (project `mediarank`, config `prd`), which stays their source.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Check secrets
+        run: |
+          missing=0
+          for pair in SUPABASE_ACCESS_TOKEN:SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD:SUPABASE_DB_PASSWORD PROJECT_REF:SUPABASE_PROJECT_REF; do
+            name=${pair%:*}
+            [ -n "${!name}" ] || { echo "::error::Missing repository secret ${pair#*:}"; missing=1; }
+          done
+          exit $missing
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec supabase link --project-ref "$PROJECT_REF"
+      - name: Apply migrations
+        run: yes | pnpm exec supabase db push --include-all
+      - name: Deploy Edge Functions
+        run: pnpm exec supabase functions deploy --project-ref "$PROJECT_REF"
+      # Optional: needs a token allowed to write the Auth settings. Set the
+      # repository variable SET_SITE_URL to `true` to run it.
+      - name: Point sign-in emails at the app
+        if: vars.SET_SITE_URL == 'true'
+        env:
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          # Host names are lower case in the browser; the path keeps its case.
+          url="https://${OWNER,,}.github.io/$REPO/"
+          curl -fsS -o /dev/null -X PATCH "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+            -d "$(jq -n --arg url "$url" '{site_url: $url, uri_allow_list: $url}')"
+
+  app:
+    needs: backend
+    # Also runs on pull requests, where the backend job is skipped.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    env:
+      BASE_PATH: /${{ github.event.repository.name }}/
+      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The URL and the public key come from the project itself. The secret keys
+      # listed by the same call are never selected.
+      - name: Point the app at the project
+        if: env.PUBLISH == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          key=$(curl -fsS "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | scripts/public-key.sh)
+          echo "VITE_SUPABASE_URL=https://$PROJECT_REF.supabase.co" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_ANON_KEY=$key" >> "$GITHUB_ENV"
+      - name: Use placeholders
+        if: env.PUBLISH != 'true'
+        run: |
+          echo "VITE_SUPABASE_URL=https://example.supabase.co" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_ANON_KEY=placeholder" >> "$GITHUB_ENV"
+      - run: pnpm build
+      # Pages has no rewrites: serve the app for deep links such as /rankings.
+      - run: cp dist/index.html dist/404.html
+      - run: node scripts/check-pages-build.mjs
+      - if: env.PUBLISH == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  pages:
+    needs: app
+    if: ${{ !failure() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

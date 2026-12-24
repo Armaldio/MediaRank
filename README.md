@@ -1,5 +1,106 @@
-# Vue 3 + TypeScript + Vite
+# MovieRank
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Rank the films of your [Floppy](https://github.com/dannyvfilms/Floppy) library through duels and top 3s.
+Installable PWA, built for phones. Vue 3, TypeScript, Vite, Pinia, Supabase.
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+## How ratings work
+
+Ratings use [OpenSkill](https://github.com/philihp/openskill.js) and are never stored: each device
+rebuilds them from the Floppy ratings and the match history.
+
+| Film                  | Initial `mu`                       | Initial `sigma` |
+| --------------------- | ---------------------------------- | --------------- |
+| Rated `s` out of 10   | `25 + (s − 5) × 2.5`               | `25/6`          |
+| Unrated               | the value for your median rating   | `25/3`          |
+
+A duel is a two-player match, which can also end in a tie. In a top 3 you drag the three films into order, then validate: it is
+rated as a single three-player match (Plackett-Luce, the OpenSkill default).
+
+Films, series (anime included), seasons, games, board games and books (manga and comics included)
+each have their own ranking. Single episodes and the watchlist are left out, as are unrated series and seasons with no episode
+watched.
+
+The **Progress** tab shows, per type: the share of titles compared and settled (5 matches or more),
+matches per day or week, and who moved in the last 7 days.
+
+The better ranked title of a match comes first, so a top 3 starts in the current order. Cards show
+the value in the ranking and the Floppy rating; **Hide scores** in Settings removes both from the
+match screens.
+
+Matches can be drawn from everything, or from your top 20 or 50 only. **Cup** is a knock-out
+tournament of 16 titles drawn from that selection; its duels count like any other, and the bracket
+stays on the device.
+
+The **Profile** tab shows the titles your matches moved away from their Floppy rating, and your
+favourite genres, makers and decades. Directors, game companies and board game designers are read
+from Floppy's pages the first time you open it.
+
+A series also takes on half of what its seasons win or lose in their own matches, the latest watched
+season counting double. Its page shows that part.
+
+A card says when you watched a title; its page adds a trailer search, the episodes of the watched
+seasons and what you finished around the same time.
+
+A series keeps its place when you complete a new season of it, but that place counts as unsure
+again: it comes back in matches and can move a lot.
+
+Matches start with what you finished recently and with what may still reach the top; opponents are
+of similar strength. The recency bonus halves every 180 days, and fades as a title plays.
+
+Unrated titles are ranked from the start, among those you gave your median rating. A film added or re-rated in Floppy is picked
+up at the next sync (app start, return to the app, or **Sync now**).
+
+## Deploy
+
+Every push to `main` runs `.github/workflows/deploy.yml`: database migrations and Edge Functions on
+the production Supabase project, then the app on <https://armaldio.github.io/MediaRank/>. Pull
+requests only build and check. The local database is never read nor written.
+
+### Once
+
+1. Create a Supabase project. Note its reference (in the dashboard URL) and the database password.
+2. Fill Doppler, project `mediarank`, config `prd` (the source of these values):
+
+   | Secret | Where to find it |
+   | --- | --- |
+   | `SUPABASE_ACCESS_TOKEN` | <https://supabase.com/dashboard/account/tokens> |
+   | `SUPABASE_PROJECT_REF` | `https://supabase.com/dashboard/project/<ref>` |
+   | `SUPABASE_DB_PASSWORD` | chosen when the project was created |
+
+   Then copy them, under the same names, to this repository's Actions secrets. Run it again whenever
+   a value changes in Doppler:
+
+   ```sh
+   for k in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD; do
+     v=$(doppler secrets get "$k" -p mediarank -c prd --plain) &&
+       printf %s "$v" | gh secret set "$k" -R Armaldio/MediaRank
+   done
+   ```
+
+   Nothing else: the workflow reads the project URL and public key itself.
+3. **Settings → Pages → Source**: *GitHub Actions* (a private repository needs a paid GitHub plan).
+4. In Supabase, **Authentication**: turn new sign-ups off, then add your user (*Users → Add user*,
+   auto-confirmed). Any account can make the `floppy` function call an address of its choice.
+   The Site URL used in sign-in emails is left alone, unless the repository variable
+   `SET_SITE_URL` is `true` (the token must then be allowed to write the Auth settings).
+5. Merge, or run **Deploy** from the Actions tab. Sign in, then enter the Floppy URL and API token in
+   **Settings**.
+
+**The Floppy instance must be reachable from Supabase**: a public address. A LAN or Tailscale-only
+address will not work. Optional server settings are listed in `supabase/functions/.env.example`.
+
+### Moving duels from another server
+
+Ratings are rebuilt from the Floppy notes and the duel history, so only the history has to move.
+In the old app: **Settings → Export duels**. In the new one: **Settings → Import duels**. Importing
+the same file twice adds nothing.
+
+## Develop
+
+```sh
+pnpm install
+pnpm exec supabase start
+pnpm exec supabase functions serve --env-file supabase/functions/.env
+pnpm dev
+pnpm test && pnpm build
+```
