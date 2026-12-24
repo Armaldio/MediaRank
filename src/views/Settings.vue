@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import SyncProgress from '@/components/SyncProgress.vue'
 import { kindLabels, kindOf } from '@/lib/kind'
 import { floppyMessages } from '@/services/floppy'
 import { supabase } from '@/services/supabase'
@@ -115,11 +116,12 @@ function exportCsv() {
             <dd>{{ new Date(ranking.syncedAt!).toLocaleTimeString() }}</dd>
           </div>
         </dl>
-        <button class="button" :disabled="ranking.syncing" @click="ranking.sync({ force: true })">
-          {{ ranking.syncing ? 'Syncing…' : 'Sync now' }}
+        <button v-if="!ranking.syncing" class="button" @click="ranking.sync({ force: true })">
+          Sync now
         </button>
         <button class="button ghost" @click="disconnect">Disconnect</button>
       </template>
+      <SyncProgress v-if="ranking.syncing" />
     </div>
 
     <label class="panel toggle">

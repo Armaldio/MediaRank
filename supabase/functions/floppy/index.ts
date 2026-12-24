@@ -39,6 +39,38 @@ const reply = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 
+function failure(error: unknown) {
+  if (error instanceof FloppyHttpError && [401, 403].includes(error.status)) {
+    return { error: 'bad_token' }
+  }
+  console.error('Floppy request failed', error)
+  return { error: 'unreachable' }
+}
+
+/** Sends what `run` reports as it goes, then what it returns, one `data:` line each. */
+function stream(run: (send: (event: unknown) => void) => Promise<unknown>) {
+  const encoder = new TextEncoder()
+  const body = new ReadableStream({
+    async start(controller) {
+      let open = true
+      const send = (event: unknown) => {
+        if (!open) return
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+        } catch {
+          // The app has gone away.
+          open = false
+        }
+      }
+      send(await run(send))
+      if (open) controller.close()
+    },
+  })
+  return new Response(body, {
+    headers: { ...corsHeaders, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
+  })
+}
+
 /** Best effort against a public name that points into the server's network. */
 async function resolvesToPrivate(url: string) {
   const host = new URL(url).hostname
@@ -84,7 +116,7 @@ Deno.serve(async (req: Request) => {
   }
   if (!floppyUrl || !publicUrl) return reply({ error: 'not_configured' })
 
-  const { film, facts, since } = await req.json().catch(() => ({}))
+  const { film, facts, since, progress } = await req.json().catch(() => ({}))
   const path = detailPath(film)
   const wanted: { id: string; path: string }[] = Array.isArray(facts)
     ? facts.slice(0, MAX_FACTS).flatMap((id) => {
@@ -116,13 +148,15 @@ Deno.serve(async (req: Request) => {
       : null
     if (revision && since === revision) return reply({ unchanged: true })
 
-    const entries = await fetchEntries(get)
-    return reply({ movies: toMovies(entries, floppyUrl, publicUrl), revision })
-  } catch (error) {
-    if (error instanceof FloppyHttpError && [401, 403].includes(error.status)) {
-      return reply({ error: 'bad_token' })
+    const download = async (onProgress?: (done: number, total: number) => void) => {
+      const entries = await fetchEntries(get, onProgress)
+      return { movies: toMovies(entries, floppyUrl, publicUrl), revision }
     }
-    console.error('Floppy request failed', error)
-    return reply({ error: 'unreachable' })
+    if (!progress) return reply(await download())
+    return stream((send) =>
+      download((done, total) => send({ progress: { done, total } })).catch(failure),
+    )
+  } catch (error) {
+    return reply(failure(error))
   }
 })

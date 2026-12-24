@@ -22,7 +22,10 @@ async function page(get: Get, type: string, offset: number): Promise<Page> {
 }
 
 /** Every tracked entry of every type: first pages give the totals, the rest follows in parallel. */
-export async function fetchEntries(get: Get): Promise<FloppyEntry[]> {
+export async function fetchEntries(
+  get: Get,
+  onProgress: (done: number, total: number) => void = () => {},
+): Promise<FloppyEntry[]> {
   const first = await Promise.all(TYPES.map((type) => page(get, type, 0)))
   const rest: [string, number][] = []
   first.forEach(({ pagination, results }, i) => {
@@ -33,12 +36,18 @@ export async function fetchEntries(get: Get): Promise<FloppyEntry[]> {
   })
 
   const pages: Page[] = [...first]
+  const total = first.reduce((sum, p) => sum + p.pagination.total, 0)
+  let done = first.reduce((sum, p) => sum + p.results.length, 0)
+  onProgress(done, total)
   let next = 0
   await Promise.all(
     Array.from({ length: CONCURRENCY }, async () => {
       while (next < rest.length) {
         const [type, offset] = rest[next++]
-        pages.push(await page(get, type, offset))
+        const fetched = await page(get, type, offset)
+        pages.push(fetched)
+        done += fetched.results.length
+        onProgress(done, total)
       }
     }),
   )

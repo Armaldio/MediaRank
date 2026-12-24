@@ -5,6 +5,7 @@ import FilmSheet from '@/components/FilmSheet.vue'
 import KindPicker from '@/components/KindPicker.vue'
 import RankList from '@/components/RankList.vue'
 import SwipeCard from '@/components/SwipeCard.vue'
+import SyncProgress from '@/components/SyncProgress.vue'
 import { artwork } from '@/lib/describe'
 import { haptic } from '@/lib/haptic'
 import { kindOf } from '@/lib/kind'
@@ -181,7 +182,7 @@ function undo() {
     </template>
 
     <div v-else class="empty">
-      <p v-if="ranking.syncing">Syncing…</p>
+      <SyncProgress v-if="ranking.syncing" />
       <template v-else-if="ranking.error === 'not_connected'">
         <router-link class="button" to="/settings">Connect Floppy</router-link>
       </template>

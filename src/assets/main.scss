@@ -1019,3 +1019,28 @@ button {
     accent-color: var(--accent);
   }
 }
+
+.sync {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 420px;
+  align-self: center;
+  text-align: center;
+
+  .track span {
+    transition: width 0.2s;
+  }
+
+  .waiting span {
+    width: 30%;
+    animation: waiting 1.2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes waiting {
+  to {
+    translate: 233%;
+  }
+}

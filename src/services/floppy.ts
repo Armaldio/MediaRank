@@ -1,3 +1,4 @@
+import { readSync, type Progress } from '@/lib/events'
 import type { Movie } from '@/lib/types'
 import type { Details, Facts } from '../../supabase/functions/_shared/library'
 import { supabase } from './supabase'
@@ -18,10 +19,18 @@ type Library =
   | { error: FloppyError }
 
 /** `since` is the revision already held: nothing is downloaded if it still is current. */
-export async function fetchLibrary(since: string | null): Promise<Library> {
-  const { data, error } = await supabase.functions.invoke('floppy', { body: { since } })
+export async function fetchLibrary(
+  since: string | null,
+  onProgress: (progress: Progress) => void,
+): Promise<Library> {
+  const { data, error } = await supabase.functions.invoke('floppy', {
+    body: { since, progress: true },
+  })
   if (error || !data) return { error: 'unreachable' }
-  return data
+  // A download is streamed, so that its progress can be shown.
+  if (!(data instanceof Response)) return data
+  const result = await readSync<Library>(data.body!, onProgress).catch(() => null)
+  return result ?? { error: 'unreachable' }
 }
 
 export type { Details, Facts }

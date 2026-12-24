@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { kindOf, KINDS, type Kind } from '@/lib/kind'
 import type { Cup } from '@/lib/cup'
+import type { Progress } from '@/lib/events'
 import { createRater } from '@/lib/rating'
 import type { Match, Mode, Movie } from '@/lib/types'
 import { uuid } from '@/lib/uuid'
@@ -36,6 +37,7 @@ export const useRankingStore = defineStore(
     const revision = ref<string | null>(null)
 
     const syncing = ref(false)
+    const progress = ref<Progress | null>(null)
     const error = ref<FloppyError | null>(null)
     /** Matches made in this session, for undo. */
     const undoable = ref<string[]>([])
@@ -83,7 +85,10 @@ export const useRankingStore = defineStore(
 
     async function syncLibrary(full: boolean) {
       const userId = owner.value
-      const result = await fetchLibrary(full || !movies.value.length ? null : revision.value)
+      const result = await fetchLibrary(
+        full || !movies.value.length ? null : revision.value,
+        (value) => (progress.value = value),
+      )
       if (owner.value !== userId) return
       if ('error' in result) {
         error.value = result.error
@@ -178,6 +183,7 @@ export const useRankingStore = defineStore(
         await syncLibrary(force)
       } finally {
         syncing.value = false
+        progress.value = null
       }
     }
 
@@ -233,6 +239,7 @@ export const useRankingStore = defineStore(
       kinds,
       visible,
       syncing,
+      progress,
       error,
       undoable,
       ranked,
