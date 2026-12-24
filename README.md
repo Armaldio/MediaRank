@@ -44,8 +44,11 @@ seasons and what you finished around the same time.
 A series keeps its place when you complete a new season of it, but that place counts as unsure
 again: it comes back in matches and can move a lot.
 
-Matches start with what you finished recently and with what may still reach the top; opponents are
-of similar strength. The recency bonus halves every 180 days, and fades as a title plays.
+Titles never compared come first, then those with fewer than 5 matches, then the rest. Within each
+group, matches start with what you finished recently and with what may still reach the top.
+Opponents are of similar strength (within one Floppy point when possible) and, among those, the least
+compared. The recency bonus halves every 180 days, and fades as a title plays. A title skipped twice
+stops jumping the queue until the app is reopened.
 
 Unrated titles are ranked from the start, among those you gave your median rating. A film added or re-rated in Floppy is picked
 up at the next sync (app start, return to the app, or **Sync now**).
