@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import Poster from './Poster.vue'
 import SheetMemory from './SheetMemory.vue'
 import { reminder } from '@/lib/memory'
-import type { RankedMovie } from '@/lib/rating'
+import { isValued, type RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
 import { useRankingStore } from '@/stores/ranking'
 
@@ -67,7 +67,7 @@ const facts = computed(() => {
                 [
                   film.year,
                   details?.runtime,
-                  !ranking.hideScores && film.value.toFixed(1),
+                  !ranking.hideScores && isValued(film) && film.value.toFixed(1),
                   !ranking.hideScores && film.score !== null && `★ ${film.score}`,
                 ]
                   .filter(Boolean)

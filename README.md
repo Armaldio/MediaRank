@@ -50,7 +50,8 @@ Opponents are of similar strength (within one Floppy point when possible) and, a
 compared. The recency bonus halves every 180 days, and fades as a title plays. A title skipped twice
 stops jumping the queue until the app is reopened.
 
-Unrated titles are ranked from the start, among those you gave your median rating. A film added or re-rated in Floppy is picked
+Unrated titles are ranked from the start, among those you gave your median rating, but show no
+value until their first match. A film added or re-rated in Floppy is picked
 up at the next sync (app start, return to the app, or **Sync now**).
 
 ## Deploy

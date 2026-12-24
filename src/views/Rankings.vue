@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import KindPicker from '@/components/KindPicker.vue'
 import Poster from '@/components/Poster.vue'
+import { formatValue } from '@/lib/rating'
 import { useRankingStore } from '@/stores/ranking'
 
 const ranking = useRankingStore()
@@ -33,7 +34,7 @@ const rows = computed(() => {
             {{ [film.year, film.score !== null && `★ ${film.score}`].filter(Boolean).join(' · ') }}
           </span>
         </span>
-        <strong class="value">{{ film.value.toFixed(1) }}</strong>
+        <strong class="value">{{ formatValue(film) }}</strong>
       </li>
     </ol>
     <p v-if="!rows.length" class="empty">Nothing here</p>

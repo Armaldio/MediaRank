@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import SyncProgress from '@/components/SyncProgress.vue'
 import { kindLabels, kindOf } from '@/lib/kind'
+import { isValued } from '@/lib/rating'
 import { fromFile, toFile } from '@/lib/transfer'
 import { floppyMessages } from '@/services/floppy'
 import { supabase } from '@/services/supabase'
@@ -87,7 +88,7 @@ async function importDuels(event: Event) {
 function exportCsv() {
   const quote = (text: string) => `"${text.replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`
   const lines = ranking.ranked.map((m, i) =>
-    [kindOf(m.id), i + 1, quote(m.title), m.year ?? '', m.score ?? '', m.value.toFixed(2), m.matches].join(','),
+    [kindOf(m.id), i + 1, quote(m.title), m.year ?? '', m.score ?? '', isValued(m) ? m.value.toFixed(2) : '', m.matches].join(','),
   )
   const csv = ['type,overall_rank,title,year,floppy_rating,value,matches', ...lines].join('\n')
   download('movierank.csv', 'text/csv', csv)

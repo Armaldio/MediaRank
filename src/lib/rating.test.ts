@@ -1,7 +1,7 @@
 import { rate, rating } from 'openskill'
 import { describe, expect, it } from 'vitest'
 import { nextMatch, priority, setKey } from './pairing'
-import { createRater, rateLibrary, unratedPrior } from './rating'
+import { createRater, formatValue, rateLibrary, unratedPrior } from './rating'
 import type { Match, Movie } from './types'
 
 const movie = (name: string, score: number | null, kind = 'movie'): Movie => ({
@@ -31,6 +31,14 @@ describe('rateLibrary', () => {
     const unrated = rateLibrary(movies, []).find((m) => m.title === 'new')!
     expect(unrated.value).toBe(8)
     expect(unrated.sigma).toBeGreaterThan(rateLibrary(movies, [])[0].sigma)
+  })
+
+  it('shows no value for an unrated film until it has played', () => {
+    const movies = [movie('seen', 8), movie('new', null), movie('other', null)]
+    const shown = (matches: Match[]) =>
+      Object.fromEntries(rateLibrary(movies, matches).map((m) => [m.title, formatValue(m)]))
+    expect(shown([])).toEqual({ seen: '8.0', new: '—', other: '—' })
+    expect(shown([match(['new', 'seen'])]).new).not.toBe('—')
   })
 
   it('falls back to the OpenSkill default when nothing is rated', () => {

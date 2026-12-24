@@ -1,5 +1,5 @@
 import { familyOf, kindOf, type Kind } from './kind'
-import { rateLibrary, type RankedMovie } from './rating'
+import { formatValue, rateLibrary, type RankedMovie } from './rating'
 import type { Match, Movie } from './types'
 
 /** Matches from which a position is considered settled. */
@@ -41,7 +41,8 @@ export interface Move {
   title: RankedMovie
   /** Places gained (positive) or lost since then. */
   places: number
-  valueBefore: number
+  /** As displayed. */
+  valueBefore: string
 }
 
 /** How the titles of a kind played since `since` moved. */
@@ -66,7 +67,7 @@ export function movers(
     .map((title, position) => ({
       title,
       places: before.get(title.id)!.position - position,
-      valueBefore: before.get(title.id)!.title.value,
+      valueBefore: formatValue(before.get(title.id)!.title),
     }))
     .filter(
       ({ title, places }) =>

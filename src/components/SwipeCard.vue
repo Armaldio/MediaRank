@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { artwork, people, summary } from '@/lib/describe'
 import { reminder } from '@/lib/memory'
-import type { RankedMovie } from '@/lib/rating'
+import { isValued, type RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
 import { useRankingStore } from '@/stores/ranking'
 
@@ -91,7 +91,7 @@ function cancel() {
       @load="loaded = true"
       @error="broken = true"
     />
-    <span v-if="!ranking.hideScores" class="badge">
+    <span v-if="!ranking.hideScores && isValued(film)" class="badge">
       {{ film.value.toFixed(1) }}
       <small v-if="film.score !== null">★ {{ film.score }}</small>
     </span>
