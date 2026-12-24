@@ -48,7 +48,10 @@ jobs:
         run: yes | pnpm exec supabase db push --include-all
       - name: Deploy Edge Functions
         run: pnpm exec supabase functions deploy --project-ref "$PROJECT_REF"
+      # Optional: needs a token allowed to write the Auth settings. Set the
+      # repository variable SET_SITE_URL to `true` to run it.
       - name: Point sign-in emails at the app
+        if: vars.SET_SITE_URL == 'true'
         env:
           OWNER: ${{ github.repository_owner }}
           REPO: ${{ github.event.repository.name }}

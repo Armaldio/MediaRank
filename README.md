@@ -81,6 +81,8 @@ requests only build and check. The local database is never read nor written.
 3. **Settings → Pages → Source**: *GitHub Actions* (a private repository needs a paid GitHub plan).
 4. In Supabase, **Authentication**: turn new sign-ups off, then add your user (*Users → Add user*,
    auto-confirmed). Any account can make the `floppy` function call an address of its choice.
+   The Site URL used in sign-in emails is left alone, unless the repository variable
+   `SET_SITE_URL` is `true` (the token must then be allowed to write the Auth settings).
 5. Merge, or run **Deploy** from the Actions tab. Sign in, then enter the Floppy URL and API token in
    **Settings**.
 
