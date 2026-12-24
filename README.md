@@ -35,6 +35,9 @@ The **Profile** tab shows the titles your matches moved away from their Floppy r
 favourite genres, makers and decades. Directors, game companies and board game designers are read
 from Floppy's pages the first time you open it.
 
+A series keeps its place when you complete a new season of it, but that place counts as unsure
+again: it comes back in matches and can move a lot.
+
 Matches start with what you finished recently and with what may still reach the top; opponents are
 of similar strength. The recency bonus halves every 180 days, and fades as a title plays.
 

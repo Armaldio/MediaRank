@@ -9,6 +9,8 @@ export interface Movie {
   score: number | null
   /** When it was last finished, when Floppy knows. */
   watchedAt: string | null
+  /** Series only: when each of its completed seasons was finished. */
+  seasonsFinished?: string[]
   /** For the profile, on kinds whose listing has them. */
   genres?: string[]
   makers?: string[]

@@ -1,7 +1,7 @@
 import { rate, rating } from 'openskill'
 import { describe, expect, it } from 'vitest'
 import { nextMatch, priority, setKey } from './pairing'
-import { rateLibrary, unratedPrior } from './rating'
+import { createRater, rateLibrary, unratedPrior } from './rating'
 import type { Match, Movie } from './types'
 
 const movie = (name: string, score: number | null, kind = 'movie'): Movie => ({
@@ -132,10 +132,54 @@ describe('nextMatch', () => {
 
   it('wants a title less once it has played', () => {
     const [title] = library
-    expect(priority({ ...title, matches: 3 }, 0)).toBeLessThan(priority(title, 0))
+    expect(priority({ ...title, settled: 3 }, 0)).toBeLessThan(priority(title, 0))
   })
 
   it('returns null when the library is too small', () => {
     expect(nextMatch(library.slice(0, 2), [], 3)).toBeNull()
+  })
+})
+
+describe('a new season', () => {
+  const series = (seasonsFinished?: string[]) => [
+    { ...movie('show', 7, 'tv'), seasonsFinished },
+    movie('other', 7, 'tv'),
+  ]
+  const duel = (n: number): Match => ({
+    id: String(n),
+    ranking: ['tv/x/other', 'tv/x/show'],
+    createdAt: new Date(Date.UTC(2026, 0, n)).toISOString(),
+  })
+  const show = (movies: Movie[], matches: Match[]) =>
+    rateLibrary(movies, matches).find((t) => t.title === 'show')!
+
+  it('makes a series that had played less sure, at the same value', () => {
+    const before = show(series(), [duel(1)])
+    const after = show(series(['2026-02-01']), [duel(1)])
+    expect([after.value, after.matches, after.settled]).toEqual([before.value, 1, 0])
+    expect(after.sigma).toBeGreaterThan(before.sigma)
+  })
+
+  it('lets the next match move it further', () => {
+    const later = duel(60)
+    const win = { ...later, ranking: ['tv/x/show', 'tv/x/other'] }
+    const before = show(series(), [duel(1), win])
+    const after = show(series(['2026-02-01']), [duel(1), win])
+    expect(after.value).toBeGreaterThan(before.value)
+    expect(after.settled).toBe(1)
+  })
+
+  it('changes nothing for seasons finished before its matches', () => {
+    expect(show(series(['2025-06-01']), [duel(1)])).toMatchObject({
+      sigma: show(series(), [duel(1)]).sigma,
+      settled: 1,
+    })
+  })
+
+  it('applies the same when matches are added one at a time', () => {
+    const movies = series(['2026-02-01'])
+    const rater = createRater()
+    rater(movies, [duel(1)])
+    expect(rater(movies, [duel(1), duel(60)])).toEqual(rateLibrary(movies, [duel(1), duel(60)]))
   })
 })

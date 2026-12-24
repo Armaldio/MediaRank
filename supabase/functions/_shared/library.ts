@@ -2,6 +2,7 @@
 
 /** Floppy's status code for "Planning": the watchlist or backlog. */
 const PLANNING = 0
+const COMPLETED = 3
 
 export interface FloppyEntry {
   item_id: string
@@ -86,9 +87,27 @@ function unwatched(entries: FloppyEntry[]) {
     /^(tv|anime)\//.test(e.item_id) && e.progress === 0 && !started.has(e.item_id)
 }
 
+/** When each season of a series was completed, oldest first. */
+function finishedSeasons(entries: FloppyEntry[]) {
+  // A series and its seasons share `source/id`, whatever their type is called.
+  const bySeries = new Map<string, string[]>()
+  for (const e of entries) {
+    if (e.item.media_type !== 'season' || e.status !== COMPLETED || !e.progress || !e.end_date) {
+      continue
+    }
+    const series = e.item_id.split('/').slice(1, 3).join('/')
+    bySeries.set(series, [...(bySeries.get(series) ?? []), e.end_date].sort())
+  }
+  return (e: FloppyEntry) =>
+    /^(tv|anime)\//.test(e.item_id) && e.item.media_type !== 'season'
+      ? bySeries.get(e.item_id.split('/').slice(1, 3).join('/'))
+      : undefined
+}
+
 /** Keeps what was started or rated; watchlist entries are not rankable. */
 export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = floppyUrl) {
   const neverWatched = unwatched(entries)
+  const seasonsOf = finishedSeasons(entries)
   return entries
     .filter(
       (e) =>
@@ -99,8 +118,10 @@ export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = 
       year: e.item.release_datetime ? new Date(e.item.release_datetime).getUTCFullYear() : null,
       poster: posterUrl(e.item.image, floppyUrl, publicUrl),
       score: e.score === null ? null : Number(e.score),
-      // Not progressed_at, which can be the day of an import.
-      watchedAt: e.end_date ?? null,
+      // Not progressed_at, which can be the day of an import. A series is as
+      // fresh as its latest season.
+      watchedAt: [e.end_date, ...(seasonsOf(e) ?? [])].filter(Boolean).sort().pop() ?? null,
+      ...(seasonsOf(e) && { seasonsFinished: seasonsOf(e) }),
       // For the profile. Films, games and board games use their pages instead.
       ...tags(e),
     }))

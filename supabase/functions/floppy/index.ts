@@ -8,7 +8,7 @@ import { detailPath, toDetails, toFacts, toMovies } from '../_shared/library.ts'
 import { checkFloppyUrl, isPrivateAddress } from '../_shared/url.ts'
 
 /** Bump when the mapping changes, so that devices download the library again. */
-const FORMAT = 6
+const FORMAT = 7
 
 const MAX_FACTS = 40
 

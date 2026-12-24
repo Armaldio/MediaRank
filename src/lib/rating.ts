@@ -9,6 +9,8 @@ const SIGMA = 25 / 3
 const RATED_SIGMA = SIGMA / 2
 /** One Floppy point is worth this much mu: 0/10 → 12.5, 5/10 → 25, 10/10 → 37.5. */
 const MU_PER_POINT = 2.5
+/** Uncertainty of a series again once a new season has been finished. */
+const REOPENED_SIGMA = SIGMA * 0.75
 
 export interface Rating {
   mu: number
@@ -17,6 +19,10 @@ export interface Rating {
 
 export interface RankedMovie extends Movie, Rating {
   matches: number
+  /** Matches since the title last changed: all of them, unless a season came out. */
+  settled: number
+  /** Date of its last match. */
+  playedAt?: number
   /** mu expressed on Floppy's 0–10 scale. */
   value: number
 }
@@ -56,15 +62,34 @@ function priors(movies: Movie[]) {
         movie.score === null
           ? unrated[kindOf(movie.id)]
           : { mu: muFromScore(movie.score), sigma: RATED_SIGMA }
-      return [movie.id, { ...movie, ...prior, matches: 0, value: valueFromMu(prior.mu) }]
+      const value = valueFromMu(prior.mu)
+      return [movie.id, { ...movie, ...prior, matches: 0, settled: 0, value }]
     }),
   )
+}
+
+/**
+ * A season finished since the last match of a series may change the opinion of
+ * it: the series keeps its place, which is just less sure.
+ */
+function reopen(title: RankedMovie, until: number): RankedMovie {
+  const { playedAt } = title
+  if (playedAt === undefined || !title.seasonsFinished) return title
+  const changed = title.seasonsFinished.some((date) => {
+    const at = Date.parse(date)
+    return at > playedAt && at <= until
+  })
+  return changed ? { ...title, sigma: Math.max(title.sigma, REOPENED_SIGMA), settled: 0 } : title
 }
 
 /** Entries are replaced, not edited: earlier results stay as they were. */
 function play(table: Map<string, RankedMovie>, match: Match) {
   // Films that left the library are dropped; the others keep their order.
-  const players = match.ranking.flatMap((id) => table.get(id) ?? [])
+  const at = Date.parse(match.createdAt)
+  const players = match.ranking.flatMap((id) => {
+    const title = table.get(id)
+    return title ? [reopen(title, at)] : []
+  })
   if (players.length < 2) return
   const results = rate(
     players.map((p) => [rating({ mu: p.mu, sigma: p.sigma })]),
@@ -77,6 +102,8 @@ function play(table: Map<string, RankedMovie>, match: Match) {
       mu,
       sigma,
       matches: player.matches + 1,
+      settled: player.settled + 1,
+      playedAt: at,
       value: valueFromMu(mu),
     })
   })
@@ -105,10 +132,11 @@ export function createRater() {
     const table = appended ? last!.table : priors(movies)
     for (let i = played; i < history.length; i++) play(table, history[i])
 
-    const ranked = [...table.values()].sort(
+    // Seasons finished after the last match of their series.
+    const ranked = [...table.values()]
+      .map((title) => reopen(title, Infinity))
       // Ties go by name, so that unrated titles mix with the median ones.
-      (a, b) => b.mu - a.mu || a.title.localeCompare(b.title),
-    )
+      .sort((a, b) => b.mu - a.mu || a.title.localeCompare(b.title))
     last = { movies, ids: history.map((m) => m.id), table, ranked }
     return ranked
   }

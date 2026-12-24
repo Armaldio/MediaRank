@@ -9,7 +9,7 @@ export function coverage(titles: RankedMovie[]) {
   return {
     total: titles.length,
     compared: titles.filter((t) => t.matches > 0).length,
-    stable: titles.filter((t) => t.matches >= STABLE_AFTER).length,
+    stable: titles.filter((t) => t.settled >= STABLE_AFTER).length,
   }
 }
 

@@ -21,7 +21,7 @@ export function recency(title: RankedMovie, now: number) {
  */
 export function priority(title: RankedMovie, now: number) {
   const reach = Math.max(1, title.mu + title.sigma - 20)
-  return (reach * title.sigma * recency(title, now)) / (1 + title.matches)
+  return (reach * title.sigma * recency(title, now)) / (1 + title.settled)
 }
 
 export const setKey = (ids: string[]) => [...ids].sort().join('|')

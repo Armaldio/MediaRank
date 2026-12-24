@@ -174,3 +174,29 @@ describe('series never watched', () => {
     ])
   })
 })
+
+describe('seasons of a series', () => {
+  const entry = (item_id: string, status: number, end_date: string | null) => ({
+    item_id,
+    score: 8,
+    status,
+    end_date,
+    progress: 5,
+    item: { title: item_id, media_type: item_id.split('/').length > 3 ? 'season' : 'tv' },
+  })
+
+  it('dates a series by its completed seasons', () => {
+    const [series, ...seasons] = toMovies(
+      [
+        entry('tv/tmdb/1', 1, '2025-01-01'),
+        entry('tv/tmdb/1/2', 3, '2026-03-01'),
+        entry('tv/tmdb/1/1', 3, '2025-01-01'),
+        entry('tv/tmdb/1/3', 1, '2026-05-01'),
+      ],
+      'https://floppy.example.com',
+    )
+    expect(series.seasonsFinished).toEqual(['2025-01-01', '2026-03-01'])
+    expect(series.watchedAt).toBe('2026-03-01')
+    expect(seasons.every((s) => !('seasonsFinished' in s))).toBe(true)
+  })
+})
