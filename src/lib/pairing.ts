@@ -1,8 +1,15 @@
+import { STABLE_AFTER } from './progress'
 import type { RankedMovie } from './rating'
 import type { Match, Mode } from './types'
 
-/** How many of the closest-rated films are eligible as opponents. */
+/** How many titles are drawn from at random, among equally wanted ones. */
 const NEIGHBOURS = 8
+
+/** Opponents within one Floppy point of the anchor are all close enough. */
+const CLOSE = 2.5
+
+/** Skips after which a title no longer jumps the queue. */
+const SKIPS_ALLOWED = 2
 
 /** Days after which the bonus of a recent title has halved. */
 const HALF_LIFE = 180
@@ -24,6 +31,15 @@ export function priority(title: RankedMovie, now: number) {
   return (reach * title.sigma * recency(title, now)) / (1 + title.settled)
 }
 
+/**
+ * Who goes first, whatever the `priority`: never compared, then not settled yet,
+ * then the rest.
+ */
+export function tier(title: RankedMovie) {
+  if (title.settled === 0) return 0
+  return title.settled < STABLE_AFTER ? 1 : 2
+}
+
 export const setKey = (ids: string[]) => [...ids].sort().join('|')
 
 function pick<T>(items: T[], random: () => number): T {
@@ -39,10 +55,21 @@ function shuffle<T>(items: T[], random: () => number): T[] {
   return copy
 }
 
+/** How often each title was part of a skipped set. */
+function skipCounts(skipped: ReadonlySet<string>) {
+  const counts = new Map<string, number>()
+  for (const key of skipped) {
+    for (const id of key.split('|')) counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  return counts
+}
+
 /**
- * Picks the titles of the next match: the most wanted one (see `priority`)
- * against titles of similar strength, recent first among equals, avoiding sets
- * already played or skipped.
+ * Picks the titles of the next match, avoiding sets already played or skipped.
+ *
+ * The first one comes from the lowest `tier` there is, the most wanted first
+ * (see `priority`). Its opponents are of similar strength and, among those, the
+ * least compared, so that one match often places two new titles.
  */
 export function nextMatch(
   movies: RankedMovie[],
@@ -55,29 +82,41 @@ export function nextMatch(
   if (movies.length < size) return null
   const played = new Set([...matches.map((m) => setKey(m.ranking)), ...skipped])
   const recent = new Set(matches.slice(-3).flatMap((m) => m.ranking))
+  const skips = skipCounts(skipped)
   const wanted = new Map(movies.map((m) => [m.id, priority(m, now)]))
   const fresh = new Map(movies.map((m) => [m.id, recency(m, now)]))
+  // A title the user keeps skipping is probably one they cannot judge.
+  const rank = new Map(
+    movies.map((m) => [m.id, (skips.get(m.id) ?? 0) < SKIPS_ALLOWED ? tier(m) : 2]),
+  )
+  const group = (m: RankedMovie) => (recent.has(m.id) ? 3 : 0) + rank.get(m.id)!
 
   const anchors = shuffle(movies, random).sort(
-    (a, b) =>
-      Number(recent.has(a.id)) - Number(recent.has(b.id)) || wanted.get(b.id)! - wanted.get(a.id)!,
+    (a, b) => group(a) - group(b) || wanted.get(b.id)! - wanted.get(a.id)!,
   )
   // Choose among a few of the best anchors so the order is not predictable.
-  const head = shuffle(anchors.slice(0, NEIGHBOURS), random)
+  const head = shuffle(
+    anchors.slice(0, NEIGHBOURS).filter((m) => group(m) === group(anchors[0])),
+    random,
+  )
 
-  for (const anchor of [...head, ...anchors.slice(NEIGHBOURS)]) {
-    const byCloseness = movies
-      .filter((m) => m.id !== anchor.id)
-      .sort(
-        (a, b) =>
-          Math.abs(a.mu - anchor.mu) - Math.abs(b.mu - anchor.mu) ||
-          fresh.get(b.id)! - fresh.get(a.id)!,
-      )
+  for (const anchor of [...head, ...anchors.filter((m) => !head.includes(m))]) {
+    const distance = (m: RankedMovie) => Math.abs(m.mu - anchor.mu)
+    // Lower is better: how far first, in Floppy points, then how compared.
+    const fit = (m: RankedMovie) =>
+      Math.max(1, Math.ceil(distance(m) / CLOSE)) * 3 + rank.get(m.id)!
+    const others = shuffle(
+      movies.filter((m) => m.id !== anchor.id),
+      random,
+    ).sort((a, b) => fit(a) - fit(b) || fresh.get(b.id)! - fresh.get(a.id)!)
+
     for (let attempt = 0; attempt < 12; attempt++) {
-      const pool = byCloseness.slice(0, attempt < 6 ? NEIGHBOURS : byCloseness.length)
       const set = [anchor]
       while (set.length < size) {
-        set.push(pick(pool.filter((m) => !set.includes(m)), random))
+        const left = others.filter((m) => !set.includes(m))
+        const best = left.filter((m) => fit(m) === fit(left[0])).slice(0, NEIGHBOURS)
+        // Once the best ones have all been played together, anyone will do.
+        set.push(pick(attempt < 6 ? best : left, random))
       }
       if (!played.has(setKey(set.map((m) => m.id)))) return shuffle(set, random)
     }

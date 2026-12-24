@@ -130,6 +130,65 @@ describe('nextMatch', () => {
     }
   })
 
+  /** `n` titles rated `score`, each having played `settled` matches. */
+  const group = (prefix: string, n: number, score: number, settled: number) =>
+    rateLibrary(
+      Array.from({ length: n }, (_, i) => movie(`${prefix}${i}`, score)),
+      [],
+    ).map((t) => ({ ...t, matches: settled, settled }))
+  const names = (set: { title: string }[]) => set.map((t) => t.title)
+
+  it('puts a title never compared before better ranked, settled ones', () => {
+    const titles = [...group('top', 20, 9, 5), ...group('low', 1, 2, 0)]
+    for (let i = 0; i < 30; i++) {
+      expect(names(nextMatch(titles, [], 2)!)).toContain('low0')
+    }
+  })
+
+  it('then puts the little compared before the settled', () => {
+    const titles = [...group('top', 20, 9, 5), ...group('few', 1, 3, 2)]
+    for (let i = 0; i < 30; i++) {
+      expect(names(nextMatch(titles, [], 2)!)).toContain('few0')
+    }
+  })
+
+  it('opposes a new title to the least compared of similar strength', () => {
+    const titles = [...group('done', 20, 7, 5), ...group('new', 3, 7, 0)]
+    for (let i = 0; i < 30; i++) {
+      for (const size of [2, 3] as const) {
+        expect(names(nextMatch(titles, [], size)!).every((t) => t.startsWith('new'))).toBe(true)
+      }
+    }
+  })
+
+  it('does not go far in strength just to find a new opponent', () => {
+    const titles = [...group('near', 10, 9, 5), ...group('mine', 1, 9, 0), ...group('far', 1, 2, 1)]
+    for (let i = 0; i < 30; i++) {
+      const set = names(nextMatch(titles, [], 2)!)
+      if (set.includes('mine0')) expect(set).not.toContain('far0')
+    }
+  })
+
+  it('stops insisting on a title skipped twice', () => {
+    const titles = [...group('top', 10, 9, 5), ...group('low', 1, 2, 0)]
+    const low = titles.find((t) => t.title === 'low0')!
+    const skipped = new Set(titles.slice(0, 2).map((t) => setKey([low.id, t.id])))
+    const drawn = Array.from({ length: 30 }, () => names(nextMatch(titles, [], 2, skipped)!))
+    expect(drawn.some((set) => !set.includes('low0'))).toBe(true)
+  })
+
+  it('compares the whole library before settled titles come back', () => {
+    const movies = Array.from({ length: 60 }, (_, i) => movie(`m${i}`, 2 + (i % 8)))
+    const rater = createRater()
+    const matches: Match[] = []
+    while (rater(movies, matches).some((t) => !t.matches)) {
+      const set = nextMatch(rater(movies, matches), matches, 2)!
+      expect(set.some((t) => !t.matches)).toBe(true)
+      matches.push({ ...match([], matches.length + 1), ranking: set.map((t) => t.id) })
+    }
+    expect(matches.length).toBeLessThan(45)
+  })
+
   it('wants a title less once it has played', () => {
     const [title] = library
     expect(priority({ ...title, settled: 3 }, 0)).toBeLessThan(priority(title, 0))
