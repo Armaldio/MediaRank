@@ -1,0 +1,2 @@
+-- Placeholder: this version is already applied on the shared Supabase project
+-- (RankSkill schema). It only keeps the migration histories aligned.

@@ -45,7 +45,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec supabase link --project-ref "$PROJECT_REF"
       - name: Apply migrations
-        run: yes | pnpm exec supabase db push
+        run: yes | pnpm exec supabase db push --include-all
       - name: Deploy Edge Functions
         run: pnpm exec supabase functions deploy --project-ref "$PROJECT_REF"
       - name: Point sign-in emails at the app
