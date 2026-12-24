@@ -1,4 +1,4 @@
-import { kindOf, type Kind } from './kind'
+import { familyOf, kindOf, type Kind } from './kind'
 import { rateLibrary, type RankedMovie } from './rating'
 import type { Match, Movie } from './types'
 
@@ -58,15 +58,20 @@ export function movers(
       .filter((t) => kindOf(t.id) === kind)
       .map((title, position) => [title.id, { title, position }]),
   )
-  const played = new Set(
-    matches.filter((m) => new Date(m.createdAt) >= since).flatMap((m) => m.ranking),
-  )
+  const recent = matches.filter((m) => new Date(m.createdAt) >= since).flatMap((m) => m.ranking)
+  // A series also moves through the duels of its seasons.
+  const played = new Set(recent)
+  const families = new Set(recent.filter((id) => kindOf(id) === 'season').map(familyOf))
   return ranked
     .map((title, position) => ({
       title,
       places: before.get(title.id)!.position - position,
       valueBefore: before.get(title.id)!.title.value,
     }))
-    .filter((move) => played.has(move.title.id) && move.places !== 0)
+    .filter(
+      ({ title, places }) =>
+        places !== 0 &&
+        (played.has(title.id) || (kindOf(title.id) === 'tv' && families.has(familyOf(title.id)))),
+    )
     .sort((a, b) => b.places - a.places)
 }

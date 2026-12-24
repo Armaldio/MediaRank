@@ -183,3 +183,44 @@ describe('a new season', () => {
     expect(rater(movies, [duel(1), duel(60)])).toEqual(rateLibrary(movies, [duel(1), duel(60)]))
   })
 })
+
+describe('seasons and their series', () => {
+  const season = (show: string, n: number) => ({
+    ...movie('', 8, 'tv'),
+    id: `season/x/${show}/${n}`,
+    title: `${show} ${n}`,
+  })
+  const movies = [
+    movie('a', 8, 'tv'),
+    movie('b', 8, 'tv'),
+    season('a', 1),
+    season('a', 2),
+    season('b', 1),
+  ]
+  const beats = (winner: string, loser: string, n = 1): Match => ({
+    id: String(n),
+    ranking: [`season/x/${winner}`, `season/x/${loser}`],
+    createdAt: new Date(n * 1000).toISOString(),
+  })
+  const get = (matches: Match[], title: string) =>
+    rateLibrary(movies, matches).find((t) => t.title === title)!
+
+  it('moves a series with its seasons, by half', () => {
+    const matches = [beats('a/1', 'b/1')]
+    const won = get(matches, 'a 1').value - 8
+    expect(get(matches, 'a').value - 8).toBeCloseTo(won / 2)
+    expect(get(matches, 'a').seasonShift).toBeCloseTo(won / 2)
+    expect(get(matches, 'b').value).toBeLessThan(8)
+  })
+
+  it('counts the latest watched season twice', () => {
+    const matches = [beats('a/1', 'b/1'), beats('b/1', 'a/2', 2)]
+    const first = get(matches, 'a 1').value - 8
+    const last = get(matches, 'a 2').value - 8
+    expect(get(matches, 'a').seasonShift).toBeCloseTo((first + 2 * last) / 3 / 2)
+  })
+
+  it('leaves a series alone while no season has played', () => {
+    expect(get([], 'a')).toMatchObject({ value: 8, seasonShift: 0 })
+  })
+})

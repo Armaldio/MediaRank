@@ -47,7 +47,7 @@ const GAP = 0.2
 export function surprises(titles: RankedMovie[], count = 5) {
   const gaps = titles
     .flatMap((title) =>
-      title.score === null || !title.matches ? [] : [{ title, gap: title.value - title.score }],
+      title.score === null || !(title.matches || title.seasonShift) ? [] : [{ title, gap: title.value - title.score }],
     )
     .filter(({ gap }) => Math.abs(gap) >= GAP)
     .sort((a, b) => b.gap - a.gap)

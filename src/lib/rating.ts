@@ -1,5 +1,5 @@
 import { rate, rating } from 'openskill'
-import { kindOf, KINDS } from './kind'
+import { familyOf, kindOf, KINDS, seasonNumber } from './kind'
 import type { Match, Movie } from './types'
 
 /** OpenSkill defaults. */
@@ -11,6 +11,10 @@ const RATED_SIGMA = SIGMA / 2
 const MU_PER_POINT = 2.5
 /** Uncertainty of a series again once a new season has been finished. */
 const REOPENED_SIGMA = SIGMA * 0.75
+/** Share of what its seasons won or lost that a series takes on. */
+const SEASON_SHARE = 0.5
+/** The latest watched season counts this many times. */
+const LAST_SEASON_WEIGHT = 2
 
 export interface Rating {
   mu: number
@@ -21,6 +25,10 @@ export interface RankedMovie extends Movie, Rating {
   matches: number
   /** Matches since the title last changed: all of them, unless a season came out. */
   settled: number
+  /** Series only: points of value given or taken by the duels of its seasons. */
+  seasonShift: number
+  /** Where it started, before any match. */
+  priorMu: number
   /** Date of its last match. */
   playedAt?: number
   /** mu expressed on Floppy's 0–10 scale. */
@@ -63,7 +71,8 @@ function priors(movies: Movie[]) {
           ? unrated[kindOf(movie.id)]
           : { mu: muFromScore(movie.score), sigma: RATED_SIGMA }
       const value = valueFromMu(prior.mu)
-      return [movie.id, { ...movie, ...prior, matches: 0, settled: 0, value }]
+      const start = { matches: 0, settled: 0, seasonShift: 0, priorMu: prior.mu }
+      return [movie.id, { ...movie, ...prior, ...start, value }]
     }),
   )
 }
@@ -80,6 +89,39 @@ function reopen(title: RankedMovie, until: number): RankedMovie {
     return at > playedAt && at <= until
   })
   return changed ? { ...title, sigma: Math.max(title.sigma, REOPENED_SIGMA), settled: 0 } : title
+}
+
+/**
+ * How much mu each series takes from the duels of its seasons: a share of their
+ * average movement, the latest watched season counting double once it has played.
+ */
+function seasonShifts(titles: RankedMovie[]) {
+  const seasons = titles.filter((t) => kindOf(t.id) === 'season')
+  const last = new Map<string, number>()
+  for (const { id } of seasons) {
+    last.set(familyOf(id), Math.max(last.get(familyOf(id)) ?? 0, seasonNumber(id)))
+  }
+  const sums = new Map<string, { moved: number; weight: number }>()
+  for (const season of seasons) {
+    if (!season.matches) continue
+    const family = familyOf(season.id)
+    const weight = seasonNumber(season.id) === last.get(family) ? LAST_SEASON_WEIGHT : 1
+    const sum = sums.get(family) ?? { moved: 0, weight: 0 }
+    sum.moved += (season.mu - season.priorMu) * weight
+    sum.weight += weight
+    sums.set(family, sum)
+  }
+  return new Map(
+    [...sums].map(([family, { moved, weight }]) => [family, (SEASON_SHARE * moved) / weight]),
+  )
+}
+
+/** Added on the way out: duels between series are still played on their own mu. */
+function withSeasons(title: RankedMovie, shifts: Map<string, number>): RankedMovie {
+  const shift = kindOf(title.id) === 'tv' && shifts.get(familyOf(title.id))
+  if (!shift) return title
+  const mu = title.mu + shift
+  return { ...title, mu, value: valueFromMu(mu), seasonShift: shift / MU_PER_POINT }
 }
 
 /** Entries are replaced, not edited: earlier results stay as they were. */
@@ -132,9 +174,10 @@ export function createRater() {
     const table = appended ? last!.table : priors(movies)
     for (let i = played; i < history.length; i++) play(table, history[i])
 
-    // Seasons finished after the last match of their series.
+    const shifts = seasonShifts([...table.values()])
     const ranked = [...table.values()]
-      .map((title) => reopen(title, Infinity))
+      // Seasons finished after the last match of their series.
+      .map((title) => withSeasons(reopen(title, Infinity), shifts))
       // Ties go by name, so that unrated titles mix with the median ones.
       .sort((a, b) => b.mu - a.mu || a.title.localeCompare(b.title))
     last = { movies, ids: history.map((m) => m.id), table, ranked }

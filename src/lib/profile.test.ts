@@ -13,6 +13,8 @@ const title = (name: string, value: number, more: Partial<RankedMovie> = {}): Ra
   sigma: 4,
   matches: 1,
   settled: 1,
+  seasonShift: 0,
+  priorMu: 25,
   value,
   ...more,
 })

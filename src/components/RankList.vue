@@ -4,6 +4,7 @@ import Poster from '@/components/Poster.vue'
 import { haptic } from '@/lib/haptic'
 import { summary } from '@/lib/describe'
 import { move } from '@/lib/move'
+import { reminder } from '@/lib/memory'
 import type { RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
 import { useRankingStore } from '@/stores/ranking'
@@ -101,6 +102,7 @@ function nudge(from: number, offset: number) {
         <span class="muted">
           {{ summary(film, details(film.id)) }}
         </span>
+        <span v-if="reminder(film)" class="muted">{{ reminder(film) }}</span>
         <span v-if="!ranking.hideScores" class="rank-score">
           {{ film.value.toFixed(1) }}
           <small v-if="film.score !== null">★&nbsp;{{ film.score }}</small>

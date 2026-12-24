@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import Poster from './Poster.vue'
+import SheetMemory from './SheetMemory.vue'
+import { reminder } from '@/lib/memory'
 import type { RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
 import { useRankingStore } from '@/stores/ranking'
@@ -18,6 +20,12 @@ const facts = computed(() => {
   if (!d) return []
   return [
     ['Finished', d.watched.map(date).join(', ')],
+    [
+      'From seasons',
+      !ranking.hideScores && Math.abs(props.film.seasonShift) >= 0.05
+        ? `${props.film.seasonShift > 0 ? '+' : '−'}${Math.abs(props.film.seasonShift).toFixed(1)}`
+        : '',
+    ],
     ['Seasons', d.seasons ? String(d.seasons) : ''],
     ['Episodes', d.episodes ? String(d.episodes) : ''],
     ['Chapters', d.chapters ? String(d.chapters) : ''],
@@ -66,6 +74,7 @@ const facts = computed(() => {
                   .join(' · ')
               }}
             </p>
+            <p class="meta">{{ reminder(film) }}</p>
             <ul class="chips">
               <li v-for="genre in details?.genres" :key="genre">{{ genre }}</li>
             </ul>
@@ -75,6 +84,7 @@ const facts = computed(() => {
       <template v-if="details">
         <blockquote v-for="note in details.notes" :key="note">{{ note }}</blockquote>
         <p>{{ details.synopsis }}</p>
+        <SheetMemory :film="film" />
         <ul v-if="details.cast.length" class="cast">
           <li v-for="person in details.cast" :key="person.name">
             <div class="cast-photo"><Poster :src="person.image" :title="person.name" /></div>

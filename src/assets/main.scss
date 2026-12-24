@@ -1044,3 +1044,49 @@ button {
     translate: 233%;
   }
 }
+
+.memory {
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  h3 {
+    font-size: 0.95rem;
+  }
+
+  ul {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    list-style: none;
+  }
+
+  li {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.75rem;
+  }
+
+  .episode {
+    width: 180px;
+
+    img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 8px;
+    }
+  }
+
+  .then {
+    width: 84px;
+  }
+}

@@ -122,6 +122,7 @@ export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = 
       // fresh as its latest season.
       watchedAt: [e.end_date, ...(seasonsOf(e) ?? [])].filter(Boolean).sort().pop() ?? null,
       ...(seasonsOf(e) && { seasonsFinished: seasonsOf(e) }),
+      ...(/^(tv|anime)\//.test(e.item_id) && e.progress && { episodes: e.progress }),
       // For the profile. Films, games and board games use their pages instead.
       ...tags(e),
     }))
@@ -153,6 +154,11 @@ export function toDetails(data: Raw, floppyUrl: string, publicUrl = floppyUrl) {
     // Series
     seasons: (info.seasons ?? null) as number | null,
     episodes: (info.episodes ?? null) as number | null,
+    episodeList: ((data.related?.episodes ?? []) as Raw[]).map(({ item }) => ({
+      number: Number(item.episode_number),
+      title: String(item.localized_title || item.title),
+      image: image(item.image?.replace('/w500/', '/w300/') ?? null),
+    })),
     // Games
     platforms: (info.platforms ?? []) as string[],
     companies: String(info.companies ?? '')

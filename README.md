@@ -35,6 +35,12 @@ The **Profile** tab shows the titles your matches moved away from their Floppy r
 favourite genres, makers and decades. Directors, game companies and board game designers are read
 from Floppy's pages the first time you open it.
 
+A series also takes on half of what its seasons win or lose in their own matches, the latest watched
+season counting double. Its page shows that part.
+
+A card says when you watched a title; its page adds a trailer search, the episodes of the watched
+seasons and what you finished around the same time.
+
 A series keeps its place when you complete a new season of it, but that place counts as unsure
 again: it comes back in matches and can move a lot.
 

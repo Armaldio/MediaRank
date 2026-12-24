@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { artwork, people, summary } from '@/lib/describe'
+import { reminder } from '@/lib/memory'
 import type { RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
 import { useRankingStore } from '@/stores/ranking'
@@ -99,6 +100,7 @@ function cancel() {
       <p class="meta">
         {{ summary(film, details) }}
       </p>
+      <p v-if="reminder(film)" class="memory">{{ reminder(film) }}</p>
       <template v-if="details">
         <ul class="chips">
           <li v-for="genre in details.genres.slice(0, 3)" :key="genre">{{ genre }}</li>

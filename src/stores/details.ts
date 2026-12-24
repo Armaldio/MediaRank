@@ -9,6 +9,7 @@ type Entry = { details: Details; at: number }
 
 /** Film pages, loaded when a film comes up and kept for offline use. */
 localStorage.removeItem('details')
+localStorage.removeItem('details-2')
 
 export const useDetailsStore = defineStore(
   'details',
@@ -46,5 +47,5 @@ export const useDetailsStore = defineStore(
     return { cache, failed, load, clear }
   },
   // The key changes with the shape of a page, so that old ones are not read.
-  { persist: { key: 'details-2', pick: ['cache'] } },
+  { persist: { key: 'details-3', pick: ['cache'] } },
 )
