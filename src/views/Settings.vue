@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import SyncProgress from '@/components/SyncProgress.vue'
 import { kindLabels, kindOf } from '@/lib/kind'
+import { fromFile, toFile } from '@/lib/transfer'
 import { floppyMessages } from '@/services/floppy'
 import { supabase } from '@/services/supabase'
 import { useAuthStore } from '@/stores/auth'
@@ -58,17 +59,38 @@ const counts = computed(() =>
   })),
 )
 
+function download(name: string, type: string, content: string) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([content], { type }))
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(link.href)
+}
+
+const fileInput = ref<HTMLInputElement>()
+const imported = ref('')
+
+async function importDuels(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  try {
+    const count = ranking.importMatches(fromFile(await file.text()))
+    imported.value = `${count} duels imported`
+  } catch {
+    imported.value = 'Not a duel file'
+  }
+  // Lets the same file be picked again.
+  input.value = ''
+}
+
 function exportCsv() {
   const quote = (text: string) => `"${text.replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`
   const lines = ranking.ranked.map((m, i) =>
     [kindOf(m.id), i + 1, quote(m.title), m.year ?? '', m.score ?? '', m.value.toFixed(2), m.matches].join(','),
   )
   const csv = ['type,overall_rank,title,year,floppy_rating,value,matches', ...lines].join('\n')
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-  link.download = 'movierank.csv'
-  link.click()
-  URL.revokeObjectURL(link.href)
+  download('movierank.csv', 'text/csv', csv)
 }
 </script>
 
@@ -134,6 +156,16 @@ function exportCsv() {
       <button class="button ghost" :disabled="!ranking.movies.length" @click="exportCsv">
         Export CSV
       </button>
+      <button
+        class="button ghost"
+        :disabled="!ranking.matches.length"
+        @click="download('movierank-duels.json', 'application/json', toFile(ranking.matches))"
+      >
+        Export duels
+      </button>
+      <button class="button ghost" @click="fileInput?.click()">Import duels</button>
+      <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importDuels" />
+      <p v-if="imported" role="status">{{ imported }}</p>
       <button class="button ghost" @click="auth.signOut()">Sign out</button>
     </div>
   </section>

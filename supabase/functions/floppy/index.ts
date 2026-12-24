@@ -90,7 +90,8 @@ Deno.serve(async (req: Request) => {
   const authorization = req.headers.get('Authorization') ?? ''
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_ANON_KEY')!,
+    // The public key the app itself uses, whichever kind the project issues.
+    req.headers.get('apikey') ?? Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: authorization } } },
   )
   const { data: auth } = await supabase.auth.getUser(authorization.replace(/^Bearer /, ''))

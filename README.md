@@ -52,30 +52,36 @@ up at the next sync (app start, return to the app, or **Sync now**).
 
 ## Deploy
 
-Floppy sends no CORS headers, so the browser goes through the `floppy` Edge Function.
-**The Floppy instance must be reachable from where that function runs**: a public address
-(reverse proxy, tunnel) for hosted Supabase. A LAN or Tailscale-only address will not work there.
+Every push to `main` runs `.github/workflows/deploy.yml`: database migrations and Edge Functions on
+the production Supabase project, then the app on <https://armaldio.github.io/MediaRank/>. Pull
+requests only build and check. The local database is never read nor written.
 
-```sh
-supabase link --project-ref <ref>
-supabase db push
-supabase functions deploy floppy
-```
+### Once
 
-Build the front-end with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`), then
-enter your Floppy URL and API token in **Settings**. Then disable new sign-ups in Supabase: any account
-can make the function call an address of its choice. Optional server settings are listed in
-`supabase/functions/.env.example`.
+1. Create a Supabase project. Note its reference (in the dashboard URL) and the database password.
+2. **Settings → Secrets and variables → Actions → Secrets** of this repository:
 
-### GitHub Pages
+   | Secret | Where to find it |
+   | --- | --- |
+   | `SUPABASE_ACCESS_TOKEN` | <https://supabase.com/dashboard/account/tokens> |
+   | `SUPABASE_PROJECT_REF` | `https://supabase.com/dashboard/project/<ref>` |
+   | `SUPABASE_DB_PASSWORD` | chosen when the project was created |
 
-The app is published to <https://armaldio.github.io/MediaRank/> by `.github/workflows/pages.yml` on
-every push to `main`. Once, in the repository settings:
+   Nothing else: the workflow reads the project URL and public key itself.
+3. **Settings → Pages → Source**: *GitHub Actions* (a private repository needs a paid GitHub plan).
+4. In Supabase, **Authentication**: turn new sign-ups off, then add your user (*Users → Add user*,
+   auto-confirmed). Any account can make the `floppy` function call an address of its choice.
+5. Merge, or run **Deploy** from the Actions tab. Sign in, then enter the Floppy URL and API token in
+   **Settings**.
 
-1. **Pages → Source**: *GitHub Actions* (a private repository needs a paid GitHub plan).
-2. **Secrets and variables → Actions → Variables**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-   Both are public values; never put the `service_role` or a secret key there.
-3. In Supabase, **Authentication → URL Configuration**: set the Pages address as *Site URL*.
+**The Floppy instance must be reachable from Supabase**: a public address. A LAN or Tailscale-only
+address will not work. Optional server settings are listed in `supabase/functions/.env.example`.
+
+### Moving duels from another server
+
+Ratings are rebuilt from the Floppy notes and the duel history, so only the history has to move.
+In the old app: **Settings → Export duels**. In the new one: **Settings → Import duels**. Importing
+the same file twice adds nothing.
 
 ## Develop
 

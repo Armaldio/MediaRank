@@ -21,6 +21,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build
+      # Applies every migration to an empty database, as production will.
+      - run: pnpm exec supabase db start
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x

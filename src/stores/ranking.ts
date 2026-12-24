@@ -108,9 +108,11 @@ export const useRankingStore = defineStore(
       if (!userId) return
 
       const outbox = matches.value.filter((m) => pending.value.includes(m.id))
-      if (outbox.length) {
+      // In batches: an imported history can be long.
+      for (let from = 0; from < outbox.length; from += PAGE) {
+        const batch = outbox.slice(from, from + PAGE)
         const { error } = await supabase.from('matches').upsert(
-          outbox.map((m) => ({
+          batch.map((m) => ({
             id: m.id,
             user_id: userId,
             ranking: m.ranking,
@@ -120,7 +122,7 @@ export const useRankingStore = defineStore(
           { onConflict: 'id', ignoreDuplicates: true },
         )
         if (error) throw error
-        const sent = new Set(outbox.map((m) => m.id))
+        const sent = new Set(batch.map((m) => m.id))
         pending.value = pending.value.filter((id) => !sent.has(id))
       }
 
@@ -204,6 +206,20 @@ export const useRankingStore = defineStore(
       return match.id
     }
 
+    /** Adds the duels of a file that are not here yet, and returns how many. */
+    function importMatches(list: Match[]) {
+      const known = new Set(matches.value.map((m) => m.id))
+      const added = list.filter((m) => !known.has(m.id))
+      const ids = new Set(added.map((m) => m.id))
+      deleted.value = deleted.value.filter((id) => !ids.has(id))
+      matches.value = [...matches.value, ...added].sort((a, b) =>
+        Date.parse(a.createdAt) - Date.parse(b.createdAt),
+      )
+      pending.value = [...pending.value, ...ids]
+      void pushMatches()
+      return added.length
+    }
+
     function remove(id: string) {
       matches.value = matches.value.filter((m) => m.id !== id)
       pending.value = pending.value.filter((p) => p !== id)
@@ -247,6 +263,7 @@ export const useRankingStore = defineStore(
       release,
       sync,
       record,
+      importMatches,
       remove,
       undo,
     }
