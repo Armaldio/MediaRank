@@ -49,7 +49,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Returns false when the address still has to be confirmed. */
   async function signUp(email: string, password: string) {
-    const { data, error } = await supabase.auth.signUp({ email, password })
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      // The confirmation link comes back to the app, wherever it is served from.
+      options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, location.origin).href },
+    })
     if (error) throw error
     setUser(data.session?.user ?? null)
     return Boolean(data.session)

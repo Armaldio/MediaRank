@@ -67,6 +67,16 @@ enter your Floppy URL and API token in **Settings**. Then disable new sign-ups i
 can make the function call an address of its choice. Optional server settings are listed in
 `supabase/functions/.env.example`.
 
+### GitHub Pages
+
+The app is published to <https://armaldio.github.io/MediaRank/> by `.github/workflows/pages.yml` on
+every push to `main`. Once, in the repository settings:
+
+1. **Pages → Source**: *GitHub Actions* (a private repository needs a paid GitHub plan).
+2. **Secrets and variables → Actions → Variables**: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+   Both are public values; never put the `service_role` or a secret key there.
+3. In Supabase, **Authentication → URL Configuration**: set the Pages address as *Site URL*.
+
 ## Develop
 
 ```sh

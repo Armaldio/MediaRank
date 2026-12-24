@@ -8,7 +8,7 @@ import Rankings from './views/Rankings.vue'
 import Settings from './views/Settings.vue'
 
 export const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', component: Compare },
     { path: '/rankings', component: Rankings },

@@ -3,7 +3,11 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// GitHub Pages serves the app from a sub-path (`/MediaRank/`).
+const base = process.env.BASE_PATH ?? '/'
+
 export default defineConfig({
+  base,
   plugins: [
     vue(),
     VitePWA({
@@ -13,8 +17,9 @@ export default defineConfig({
         name: 'MovieRank',
         short_name: 'MovieRank',
         description: 'Rank your Floppy films through duels',
-        id: '/',
-        start_url: '/',
+        id: base,
+        start_url: base,
+        scope: base,
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#121212',
