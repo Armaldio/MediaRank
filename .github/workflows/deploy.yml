@@ -45,9 +45,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec supabase link --project-ref "$PROJECT_REF"
       - name: Apply migrations
-        run: yes | pnpm exec supabase db push --include-all
+        run: pnpm exec supabase db push --remote --include-all --yes
       - name: Deploy Edge Functions
-        run: pnpm exec supabase functions deploy --project-ref "$PROJECT_REF"
+        run: pnpm exec supabase functions deploy --remote="$PROJECT_REF"
       # Optional: needs a token allowed to write the Auth settings. Set the
       # repository variable SET_SITE_URL to `true` to run it.
       - name: Point sign-in emails at the app
