@@ -47,7 +47,7 @@ jobs:
       - name: Apply migrations
         run: pnpm exec supabase db push --remote --include-all --yes
       - name: Deploy Edge Functions
-        run: pnpm exec supabase functions deploy --remote="$PROJECT_REF"
+        run: pnpm exec supabase functions deploy --remote="$PROJECT_REF" --yes
       # Optional: needs a token allowed to write the Auth settings. Set the
       # repository variable SET_SITE_URL to `true` to run it.
       - name: Point sign-in emails at the app
