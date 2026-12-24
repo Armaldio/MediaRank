@@ -1,8 +1,10 @@
 # Production deployment, from main only: database migrations and Edge Functions,
 # then the app on GitHub Pages. Pull requests only build and check the app.
 #
-# Needs Settings > Pages > Source "GitHub Actions" and the repository secrets
+# Secrets live in Doppler (project `mediarank`, config `prd`):
 # SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and SUPABASE_DB_PASSWORD.
+# GitHub only holds DOPPLER_TOKEN, a read-only service token of that config.
+# Pages needs Settings > Pages > Source "GitHub Actions".
 name: Deploy
 
 on:
@@ -22,19 +24,11 @@ jobs:
   backend:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
     steps:
-      - name: Check secrets
-        run: |
-          missing=0
-          for pair in SUPABASE_ACCESS_TOKEN:SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD:SUPABASE_DB_PASSWORD PROJECT_REF:SUPABASE_PROJECT_REF; do
-            name=${pair%:*}
-            [ -n "${!name}" ] || { echo "::error::Missing repository secret ${pair#*:}"; missing=1; }
-          done
-          exit $missing
+      - name: Check the Doppler token
+        env:
+          DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+        run: '[ -n "$DOPPLER_TOKEN" ] || { echo "::error::Missing repository secret DOPPLER_TOKEN"; exit 1; }'
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -42,13 +36,43 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec supabase link --project-ref "$PROJECT_REF"
+      # After the install, so that no package script ever sees a secret. The
+      # values are masked, and each step only receives the ones it uses.
+      - id: doppler
+        uses: dopplerhq/secrets-fetch-action@v2.0.1
+        with:
+          doppler-token: ${{ secrets.DOPPLER_TOKEN }}
+      - name: Check the Doppler secrets
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ steps.doppler.outputs.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ steps.doppler.outputs.SUPABASE_PROJECT_REF }}
+          SUPABASE_DB_PASSWORD: ${{ steps.doppler.outputs.SUPABASE_DB_PASSWORD }}
+        run: |
+          missing=0
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::Missing $name in Doppler"; missing=1; }
+          done
+          exit $missing
+      - name: Link the project
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ steps.doppler.outputs.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ steps.doppler.outputs.SUPABASE_DB_PASSWORD }}
+          PROJECT_REF: ${{ steps.doppler.outputs.SUPABASE_PROJECT_REF }}
+        run: pnpm exec supabase link --project-ref "$PROJECT_REF"
       - name: Apply migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ steps.doppler.outputs.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ steps.doppler.outputs.SUPABASE_DB_PASSWORD }}
         run: yes | pnpm exec supabase db push
       - name: Deploy Edge Functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ steps.doppler.outputs.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ steps.doppler.outputs.SUPABASE_PROJECT_REF }}
         run: pnpm exec supabase functions deploy --project-ref "$PROJECT_REF"
       - name: Point sign-in emails at the app
         env:
+          SUPABASE_ACCESS_TOKEN: ${{ steps.doppler.outputs.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ steps.doppler.outputs.SUPABASE_PROJECT_REF }}
           OWNER: ${{ github.repository_owner }}
           REPO: ${{ github.event.repository.name }}
         run: |
@@ -74,13 +98,18 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - id: doppler
+        if: env.PUBLISH == 'true'
+        uses: dopplerhq/secrets-fetch-action@v2.0.1
+        with:
+          doppler-token: ${{ secrets.DOPPLER_TOKEN }}
       # The URL and the public key come from the project itself. The secret keys
       # listed by the same call are never selected.
       - name: Point the app at the project
         if: env.PUBLISH == 'true'
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ steps.doppler.outputs.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ steps.doppler.outputs.SUPABASE_PROJECT_REF }}
         run: |
           key=$(curl -fsS "https://api.supabase.com/v1/projects/$PROJECT_REF/api-keys" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" | scripts/public-key.sh)

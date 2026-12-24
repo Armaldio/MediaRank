@@ -59,7 +59,7 @@ requests only build and check. The local database is never read nor written.
 ### Once
 
 1. Create a Supabase project. Note its reference (in the dashboard URL) and the database password.
-2. **Settings → Secrets and variables → Actions → Secrets** of this repository:
+2. In Doppler, project `mediarank`, config `prd`:
 
    | Secret | Where to find it |
    | --- | --- |
@@ -67,7 +67,13 @@ requests only build and check. The local database is never read nor written.
    | `SUPABASE_PROJECT_REF` | `https://supabase.com/dashboard/project/<ref>` |
    | `SUPABASE_DB_PASSWORD` | chosen when the project was created |
 
-   Nothing else: the workflow reads the project URL and public key itself.
+   The workflow reads the project URL and public key itself. GitHub holds a single secret,
+   `DOPPLER_TOKEN`, a read-only service token of that config:
+
+   ```sh
+   doppler configs tokens create github-actions -p mediarank -c prd --access read --plain |
+     gh secret set DOPPLER_TOKEN -R Armaldio/MediaRank
+   ```
 3. **Settings → Pages → Source**: *GitHub Actions* (a private repository needs a paid GitHub plan).
 4. In Supabase, **Authentication**: turn new sign-ups off, then add your user (*Users → Add user*,
    auto-confirmed). Any account can make the `floppy` function call an address of its choice.
