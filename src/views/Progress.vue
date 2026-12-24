@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import KindPicker from '@/components/KindPicker.vue'
 import Poster from '@/components/Poster.vue'
 import { kindOf } from '@/lib/kind'
+import { formatValue } from '@/lib/rating'
 import { activity, coverage, movers, STABLE_AFTER, type Move, type Unit } from '@/lib/progress'
 import { useRankingStore } from '@/stores/ranking'
 
@@ -108,7 +109,7 @@ const groups = computed(() => {
           <span class="info">
             <span class="row-title">{{ move.title.title }}</span>
             <span class="muted">
-              {{ move.valueBefore.toFixed(1) }} → {{ move.title.value.toFixed(1) }}
+              {{ move.valueBefore }} → {{ formatValue(move.title) }}
             </span>
           </span>
           <strong class="move" :class="move.places > 0 ? 'up' : 'down'">

@@ -1,4 +1,4 @@
-import type { RankedMovie } from './rating'
+import { isValued, type RankedMovie } from './rating'
 
 /** Weight of the overall average, so that a group of three does not top them all. */
 const SHRINK = 5
@@ -18,15 +18,16 @@ const average = (values: number[]) => values.reduce((a, b) => a + b, 0) / (value
 
 /** Titles grouped by the keys they carry, favourite groups first. */
 export function groups(titles: RankedMovie[], keys: (title: RankedMovie) => string[]): Group[] {
+  const valued = titles.filter(isValued)
   const byName = new Map<string, number[]>()
-  for (const title of titles) {
+  for (const title of valued) {
     for (const name of new Set(keys(title))) {
       const values = byName.get(name)
       if (values) values.push(title.value)
       else byName.set(name, [title.value])
     }
   }
-  const overall = average(titles.map((t) => t.value))
+  const overall = average(valued.map((t) => t.value))
   return [...byName]
     .filter(([, values]) => values.length >= MINIMUM)
     .map(([name, values]) => {

@@ -35,6 +35,15 @@ export interface RankedMovie extends Movie, Rating {
   value: number
 }
 
+/**
+ * Neither rated in Floppy nor played: its value is only the prior it is ranked
+ * with, which would read as an opinion nobody gave.
+ */
+export const isValued = (title: RankedMovie) =>
+  title.score !== null || title.matches > 0 || title.seasonShift !== 0
+
+export const formatValue = (title: RankedMovie) => (isValued(title) ? title.value.toFixed(1) : '—')
+
 const muFromScore = (score: number) => MU + (score - 5) * MU_PER_POINT
 const valueFromMu = (mu: number) => Math.min(10, Math.max(0, 5 + (mu - MU) / MU_PER_POINT))
 
