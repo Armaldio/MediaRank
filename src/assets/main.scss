@@ -338,6 +338,7 @@ button {
   gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
+  cursor: pointer;
   content-visibility: auto;
   contain-intrinsic-size: auto 89px;
 }
@@ -1089,4 +1090,29 @@ button {
   .then {
     width: 84px;
   }
+}
+
+.focus-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  strong {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .round {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.swipe.target {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
 }

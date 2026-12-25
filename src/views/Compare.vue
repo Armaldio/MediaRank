@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import CupView from '@/components/CupView.vue'
 import FilmSheet from '@/components/FilmSheet.vue'
+import FocusView from '@/components/FocusView.vue'
 import KindPicker from '@/components/KindPicker.vue'
 import RankList from '@/components/RankList.vue'
 import SwipeCard from '@/components/SwipeCard.vue'
@@ -127,7 +128,9 @@ function undo() {
 
 <template>
   <section class="compare">
-    <header class="filters">
+    <FocusView v-if="ranking.focus" />
+
+    <header v-else class="filters">
       <KindPicker />
       <select v-model="ranking.scope" class="kinds" aria-label="Titles">
         <option :value="0">All</option>
@@ -141,56 +144,58 @@ function undo() {
       </div>
     </header>
 
-    <CupView v-if="ranking.mode === 'cup'" />
+    <template v-if="!ranking.focus">
+      <CupView v-if="ranking.mode === 'cup'" />
 
-    <template v-else-if="films.length === ranking.mode">
-      <div v-if="ranking.mode === 2" class="deck">
-        <SwipeCard
-          v-for="film in films"
-          :key="`${round}-${film.id}`"
-          :film="film"
-          :details="pages.cache[film.id]?.details"
-          :unavailable="pages.failed[film.id]"
-          @prefer="choose(film.id)"
-          @reject="reject(film.id)"
-          @open="opened = film.id"
+      <template v-else-if="films.length === ranking.mode">
+        <div v-if="ranking.mode === 2" class="deck">
+          <SwipeCard
+            v-for="film in films"
+            :key="`${round}-${film.id}`"
+            :film="film"
+            :details="pages.cache[film.id]?.details"
+            :unavailable="pages.failed[film.id]"
+            @prefer="choose(film.id)"
+            @reject="reject(film.id)"
+            @open="opened = film.id"
+          />
+          <span class="versus" aria-hidden="true">VS</span>
+        </div>
+        <RankList
+          v-else
+          :key="round"
+          :films="films"
+          :details="(id) => pages.cache[id]?.details"
+          @reorder="current = $event"
+          @open="opened = $event"
         />
-        <span class="versus" aria-hidden="true">VS</span>
-      </div>
-      <RankList
-        v-else
-        :key="round"
-        :films="films"
-        :details="(id) => pages.cache[id]?.details"
-        @reorder="current = $event"
-        @open="opened = $event"
-      />
-      <div class="controls">
-        <button class="round" aria-label="Undo" :disabled="!ranking.undoable.length" @click="undo">
-          <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
-        </button>
-        <button v-if="ranking.mode === 3" class="button validate" @click="validate">
-          Validate
-        </button>
-        <button v-else class="round" aria-label="Tie" @click="tie">
-          <svg viewBox="0 0 24 24"><path d="M6 9h12M6 15h12" /></svg>
-        </button>
-        <button class="round" aria-label="Skip" @click="skip">
-          <svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>
-        </button>
+        <div class="controls">
+          <button class="round" aria-label="Undo" :disabled="!ranking.undoable.length" @click="undo">
+            <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+          </button>
+          <button v-if="ranking.mode === 3" class="button validate" @click="validate">
+            Validate
+          </button>
+          <button v-else class="round" aria-label="Tie" @click="tie">
+            <svg viewBox="0 0 24 24"><path d="M6 9h12M6 15h12" /></svg>
+          </button>
+          <button class="round" aria-label="Skip" @click="skip">
+            <svg viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM19 5v14" /></svg>
+          </button>
+        </div>
+      </template>
+
+      <div v-else class="empty">
+        <SyncProgress v-if="ranking.syncing" />
+        <template v-else-if="ranking.error === 'not_connected'">
+          <router-link class="button" to="/settings">Connect Floppy</router-link>
+        </template>
+        <template v-else>
+          <p>{{ ranking.error ? floppyMessages[ranking.error] : 'Not enough titles' }}</p>
+          <button class="button" @click="ranking.sync({ force: true })">Retry</button>
+        </template>
       </div>
     </template>
-
-    <div v-else class="empty">
-      <SyncProgress v-if="ranking.syncing" />
-      <template v-else-if="ranking.error === 'not_connected'">
-        <router-link class="button" to="/settings">Connect Floppy</router-link>
-      </template>
-      <template v-else>
-        <p>{{ ranking.error ? floppyMessages[ranking.error] : 'Not enough titles' }}</p>
-        <button class="button" @click="ranking.sync({ force: true })">Retry</button>
-      </template>
-    </div>
     <FilmSheet
       v-if="opened && byId.has(opened)"
       :key="opened"
