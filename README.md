@@ -21,7 +21,7 @@ each have their own ranking. Single episodes and the watchlist are left out, as 
 watched.
 
 A game counts once started, finished or not: any status but planned, or some playtime. A planned
-game never played is left out, even rated.
+game never played is left out, even rated. So is a title not out yet, unless rated or played.
 
 The **Progress** tab shows, per type: the share of titles compared and settled (5 matches or more),
 matches per day or week, and who moved in the last 7 days.
