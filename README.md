@@ -20,6 +20,9 @@ Films, series (anime included), seasons, games, board games and books (manga and
 each have their own ranking. Single episodes and the watchlist are left out, as are unrated series and seasons with no episode
 watched.
 
+A game counts once started, finished or not: any status but planned, or some playtime. A planned
+game never played is left out, even rated.
+
 The **Progress** tab shows, per type: the share of titles compared and settled (5 matches or more),
 matches per day or week, and who moved in the last 7 days.
 

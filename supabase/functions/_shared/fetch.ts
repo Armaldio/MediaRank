@@ -1,4 +1,4 @@
-import type { FloppyEntry } from './library.ts'
+import { isStarted, type FloppyEntry } from './library.ts'
 
 /** Floppy's library types that are ranked: everything but single episodes. */
 const TYPES = ['movie', 'tv', 'anime', 'season', 'game', 'boardgame', 'book', 'manga', 'comic']
@@ -15,10 +15,28 @@ export class FloppyHttpError extends Error {
   }
 }
 
-async function page(get: Get, type: string, offset: number): Promise<Page> {
-  const response = await get(`${type}/?limit=${PAGE_SIZE}&offset=${offset}`)
+async function page(get: Get, type: string, offset: number, query = ''): Promise<Page> {
+  const response = await get(`${type}/?limit=${PAGE_SIZE}&offset=${offset}${query}`)
   if (!response.ok) throw new FloppyHttpError(response.status)
   return response.json()
+}
+
+/**
+ * Games with a started session. The library has one entry per game, which only
+ * tells about its newest session: a planned replay would hide the earlier ones.
+ */
+async function startedGames(get: Get) {
+  const started = new Set<string>()
+  let offset = 0
+  let total = 1
+  while (offset < total) {
+    const { pagination, results } = await page(get, 'game', offset, '&separate_entries=1')
+    if (!results.length) break
+    for (const session of results) if (isStarted(session)) started.add(session.item_id)
+    offset += results.length
+    total = pagination.total
+  }
+  return started
 }
 
 /** Every tracked entry of every type: first pages give the totals, the rest follows in parallel. */
@@ -51,6 +69,9 @@ export async function fetchEntries(
       }
     }),
   )
+  const started = await startedGames(get)
   // An anime can also be listed as a series.
-  return [...new Map(pages.flatMap((p) => p.results).map((e) => [e.item_id, e])).values()]
+  return [...new Map(pages.flatMap((p) => p.results).map((e) => [e.item_id, e])).values()].map(
+    (e) => (started.has(e.item_id) ? { ...e, started: true } : e),
+  )
 }
