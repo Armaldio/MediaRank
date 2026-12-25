@@ -20,6 +20,21 @@ describe('toMovies', () => {
     expect(movies[0].year).toBe(1999)
   })
 
+  it('leaves out what is not out yet, unless tried or rated', () => {
+    const upcoming = (item_id: string, over: Partial<FloppyEntry> = {}) =>
+      entry({ item_id, item: { title: item_id, release_datetime: '2999-01-01T00:00:00Z' }, ...over })
+    const movies = toMovies(
+      [
+        upcoming('movie/tmdb/2'),
+        upcoming('game/igdb/1', { status: 1 }),
+        upcoming('game/igdb/2', { status: 1, progress: 30 }),
+        upcoming('movie/tmdb/3', { score: 7 }),
+      ],
+      'http://f',
+    )
+    expect(movies.map((m) => m.id)).toEqual(['game/igdb/2', 'movie/tmdb/3'])
+  })
+
   it('exposes archived posters through the public address', () => {
     const [movie] = toMovies(
       [entry({ image: 'http://floppy:8000/media/p.jpg' })],

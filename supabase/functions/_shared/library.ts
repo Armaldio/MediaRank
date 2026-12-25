@@ -111,6 +111,13 @@ export const isStarted = (e: FloppyEntry) =>
   (e.progress ?? 0) > 0 || (e.status !== null && e.status !== PLANNING)
 
 /**
+ * Not out yet, with no sign it was tried anyway (early access, preview): whatever
+ * its status says, it cannot have been started.
+ */
+const isUpcoming = (e: FloppyEntry) =>
+  Date.parse(e.item.release_datetime ?? '') > Date.now() && e.score === null && !e.progress
+
+/**
  * Keeps what was started or rated; watchlist entries are not rankable. Games are
  * kept only once started, finished or not: some never end.
  */
@@ -119,6 +126,7 @@ export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = 
   const seasonsOf = finishedSeasons(entries)
   return entries
     .filter((e) => {
+      if (isUpcoming(e)) return false
       if (e.item_id.startsWith('game/')) return e.started || isStarted(e)
       if (e.score !== null) return true
       return e.status !== null && e.status !== PLANNING && !neverWatched(e)
