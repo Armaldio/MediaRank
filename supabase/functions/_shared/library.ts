@@ -3,8 +3,6 @@
 /** Floppy's status code for "Planning": the watchlist or backlog. */
 const PLANNING = 0
 const COMPLETED = 3
-/** Below this, a game was only tried: not enough to rank it. */
-const MIN_GAME_MINUTES = 60
 
 export interface FloppyEntry {
   item_id: string
@@ -13,6 +11,8 @@ export interface FloppyEntry {
   end_date?: string | null
   /** Episodes watched for series and seasons, minutes played for games. */
   progress?: number | null
+  /** Games: one of their sessions was started, whatever this entry says. */
+  started?: boolean
   item: {
     title: string
     localized_title?: string | null
@@ -106,21 +106,20 @@ function finishedSeasons(entries: FloppyEntry[]) {
       : undefined
 }
 
+/** Time was played, or the status says more than planned. */
+export const isStarted = (e: FloppyEntry) =>
+  (e.progress ?? 0) > 0 || (e.status !== null && e.status !== PLANNING)
+
 /**
- * Keeps what was started or rated; watchlist entries are not rankable. An unrated
- * game needs playtime, whatever its status says, and a rated one is left out too
- * when it was never started: still planned, without a minute played.
+ * Keeps what was started or rated; watchlist entries are not rankable. Games are
+ * kept only once started, finished or not: some never end.
  */
 export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = floppyUrl) {
   const neverWatched = unwatched(entries)
   const seasonsOf = finishedSeasons(entries)
   return entries
     .filter((e) => {
-      if (e.item_id.startsWith('game/')) {
-        const minutes = e.progress ?? 0
-        if (e.score === null) return minutes >= MIN_GAME_MINUTES
-        return minutes > 0 || e.status !== PLANNING
-      }
+      if (e.item_id.startsWith('game/')) return e.started || isStarted(e)
       if (e.score !== null) return true
       return e.status !== null && e.status !== PLANNING && !neverWatched(e)
     })

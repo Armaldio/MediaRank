@@ -63,17 +63,17 @@ describe('toDetails', () => {
 })
 
 describe('fetchEntries', () => {
-  it('adds up the playtime of every session of a game', async () => {
-    const session = (progress: number) => entry({ item_id: 'game/igdb/1', progress })
+  it('remembers that a game was started in an earlier session', async () => {
+    const session = (item_id: string, status: number) => entry({ item_id, status, progress: 0 })
     const entries = await fetchEntries(async (path) => {
       const results = !path.startsWith('game/')
         ? []
         : path.includes('separate_entries=1')
-          ? [session(0), session(45), session(15)]
-          : [session(0)]
+          ? [session('game/igdb/1', 0), session('game/igdb/1', 3), session('game/igdb/2', 0)]
+          : [session('game/igdb/1', 0), session('game/igdb/2', 0)]
       return Response.json({ pagination: { total: results.length }, results })
     })
-    expect(entries.map((e) => e.progress)).toEqual([60])
+    expect(toMovies(entries, 'http://f').map((m) => m.id)).toEqual(['game/igdb/1'])
   })
 
   it('pages through every type and drops duplicates', async () => {
@@ -195,22 +195,19 @@ describe('games', () => {
     item: { title: `${n}`, media_type: 'game' },
   })
 
-  it('keeps those played at least an hour, or rated, whatever their status', () => {
+  it('keeps those started, finished or not, and leaves out the planned ones', () => {
     const kept = toMovies(
       [
-        entry(1, 1, 0),
-        entry(2, 3, 0),
-        entry(3, 0, 60),
-        entry(4, 4, 90),
-        entry(5, 3, 0, 8),
-        entry(6, 0, 0),
-        entry(7, 3, 59),
-        entry(8, 0, 0, 8),
-        entry(9, 0, 10, 8),
+        entry(1, 3, 0), // finished, no time recorded
+        entry(2, 1, 0), // in progress, no time recorded
+        entry(3, 4, 5),
+        entry(4, 0, 1), // planned, but played
+        entry(5, 0, 0),
+        entry(6, 0, 0, 8),
       ],
       'https://floppy.example.com',
     )
-    expect(kept.map((m) => m.title)).toEqual(['3', '4', '5', '9'])
+    expect(kept.map((m) => m.title)).toEqual(['1', '2', '3', '4'])
   })
 })
 
