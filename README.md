@@ -27,6 +27,9 @@ The better ranked title of a match comes first, so a top 3 starts in the current
 the value in the ranking and the Floppy rating; **Hide scores** in Settings removes both from the
 match screens.
 
+To rank one title in particular, tap it in **Ranking**, then **Rank**. It meets titles of similar
+strength, one duel after the other, until its value holds still: at least 5 duels, at most 12.
+
 Matches can be drawn from everything, or from your top 20 or 50 only. **Cup** is a knock-out
 tournament of 16 titles drawn from that selection; its duels count like any other, and the bracket
 stays on the device.

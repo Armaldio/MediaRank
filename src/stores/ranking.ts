@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { kindOf, KINDS, type Kind } from '@/lib/kind'
 import type { Cup } from '@/lib/cup'
 import type { Progress } from '@/lib/events'
+import { startFocus, type Focus } from '@/lib/focus'
 import { createRater } from '@/lib/rating'
 import type { Match, Mode, Movie } from '@/lib/types'
 import { uuid } from '@/lib/uuid'
@@ -33,6 +34,8 @@ export const useRankingStore = defineStore(
     const hideScores = ref(false)
     /** The tournament in progress of each kind, on this device only. */
     const cups = ref<Partial<Record<Kind, Cup>>>({})
+    /** The title being ranked on its own, if any, on this device only. */
+    const focus = ref<Focus | null>(null)
     const chosenKind = ref<Kind>('movie')
     const revision = ref<string | null>(null)
 
@@ -62,6 +65,7 @@ export const useRankingStore = defineStore(
       useDetailsStore().clear()
       useFactsStore().clear()
       cups.value = {}
+      focus.value = null
       owner.value = userId
       movies.value = []
       matches.value = []
@@ -228,6 +232,14 @@ export const useRankingStore = defineStore(
       void pushMatches()
     }
 
+    function rankOne(id: string) {
+      const target = ranked.value.find((t) => t.id === id)
+      if (!target) return
+      const titles = ranked.value.filter((t) => kindOf(t.id) === kindOf(id))
+      chosenKind.value = kindOf(id)
+      focus.value = startFocus(target, titles)
+    }
+
     /** Removes the last match of this session and returns its films. */
     function undo(): string[] | null {
       const id = undoable.value.pop()
@@ -248,6 +260,8 @@ export const useRankingStore = defineStore(
       scope,
       hideScores,
       cups,
+      focus,
+      rankOne,
       pool,
       chosenKind,
       revision,
@@ -282,6 +296,7 @@ export const useRankingStore = defineStore(
         'scope',
         'hideScores',
         'cups',
+        'focus',
         'chosenKind',
       ],
     },

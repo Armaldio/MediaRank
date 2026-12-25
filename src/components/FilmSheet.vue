@@ -7,8 +7,8 @@ import { isValued, type RankedMovie } from '@/lib/rating'
 import type { Details } from '@/services/floppy'
 import { useRankingStore } from '@/stores/ranking'
 
-const props = defineProps<{ film: RankedMovie; details?: Details; choosable?: boolean }>()
-const emit = defineEmits<{ close: []; choose: [] }>()
+const props = defineProps<{ film: RankedMovie; details?: Details; choosable?: boolean; rankable?: boolean }>()
+const emit = defineEmits<{ close: []; choose: []; rank: [] }>()
 const ranking = useRankingStore()
 const dialog = ref<HTMLDialogElement>()
 onMounted(() => dialog.value?.showModal())
@@ -103,6 +103,7 @@ const facts = computed(() => {
     <footer class="actions">
       <button class="button ghost" @click="dialog?.close()">Close</button>
       <button v-if="choosable" class="button" @click="emit('choose')">Choose</button>
+      <button v-if="rankable" class="button" @click="emit('rank')">Rank</button>
     </footer>
   </dialog>
 </template>
