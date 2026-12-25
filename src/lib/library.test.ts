@@ -195,15 +195,16 @@ describe('games', () => {
     item: { title: `${n}`, media_type: 'game' },
   })
 
-  it('keeps those played at least a minute, or rated, whatever their status', () => {
+  it('keeps those played at least an hour, or rated, whatever their status', () => {
     const kept = toMovies(
       [
         entry(1, 1, 0),
         entry(2, 3, 0),
-        entry(3, 0, 1),
+        entry(3, 0, 60),
         entry(4, 4, 90),
         entry(5, 3, 0, 8),
         entry(6, 0, 0),
+        entry(7, 3, 59),
       ],
       'https://floppy.example.com',
     )

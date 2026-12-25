@@ -3,6 +3,8 @@
 /** Floppy's status code for "Planning": the watchlist or backlog. */
 const PLANNING = 0
 const COMPLETED = 3
+/** Below this, a game was only tried: not enough to rank it. */
+const MIN_GAME_MINUTES = 60
 
 export interface FloppyEntry {
   item_id: string
@@ -114,7 +116,7 @@ export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = 
   return entries
     .filter((e) => {
       if (e.score !== null) return true
-      if (e.item_id.startsWith('game/')) return (e.progress ?? 0) > 0
+      if (e.item_id.startsWith('game/')) return (e.progress ?? 0) >= MIN_GAME_MINUTES
       return e.status !== null && e.status !== PLANNING && !neverWatched(e)
     })
     .map((e) => ({
