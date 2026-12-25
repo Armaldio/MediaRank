@@ -107,16 +107,21 @@ function finishedSeasons(entries: FloppyEntry[]) {
 }
 
 /**
- * Keeps what was started or rated; watchlist entries are not rankable. For games,
- * playtime tells what was started, whatever the status says.
+ * Keeps what was started or rated; watchlist entries are not rankable. An unrated
+ * game needs playtime, whatever its status says, and a rated one is left out too
+ * when it was never started: still planned, without a minute played.
  */
 export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = floppyUrl) {
   const neverWatched = unwatched(entries)
   const seasonsOf = finishedSeasons(entries)
   return entries
     .filter((e) => {
+      if (e.item_id.startsWith('game/')) {
+        const minutes = e.progress ?? 0
+        if (e.score === null) return minutes >= MIN_GAME_MINUTES
+        return minutes > 0 || e.status !== PLANNING
+      }
       if (e.score !== null) return true
-      if (e.item_id.startsWith('game/')) return (e.progress ?? 0) >= MIN_GAME_MINUTES
       return e.status !== null && e.status !== PLANNING && !neverWatched(e)
     })
     .map((e) => ({

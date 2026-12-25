@@ -205,10 +205,12 @@ describe('games', () => {
         entry(5, 3, 0, 8),
         entry(6, 0, 0),
         entry(7, 3, 59),
+        entry(8, 0, 0, 8),
+        entry(9, 0, 10, 8),
       ],
       'https://floppy.example.com',
     )
-    expect(kept.map((m) => m.title)).toEqual(['3', '4', '5'])
+    expect(kept.map((m) => m.title)).toEqual(['3', '4', '5', '9'])
   })
 })
 
