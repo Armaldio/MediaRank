@@ -9,7 +9,7 @@ export interface FloppyEntry {
   score: number | string | null
   status: number | null
   end_date?: string | null
-  /** Episodes watched, for series and seasons. */
+  /** Episodes watched for series and seasons, minutes played for games. */
   progress?: number | null
   item: {
     title: string
@@ -104,15 +104,19 @@ function finishedSeasons(entries: FloppyEntry[]) {
       : undefined
 }
 
-/** Keeps what was started or rated; watchlist entries are not rankable. */
+/**
+ * Keeps what was started or rated; watchlist entries are not rankable. For games,
+ * playtime tells what was started, whatever the status says.
+ */
 export function toMovies(entries: FloppyEntry[], floppyUrl: string, publicUrl = floppyUrl) {
   const neverWatched = unwatched(entries)
   const seasonsOf = finishedSeasons(entries)
   return entries
-    .filter(
-      (e) =>
-        e.score !== null || (e.status !== null && e.status !== PLANNING && !neverWatched(e)),
-    )
+    .filter((e) => {
+      if (e.score !== null) return true
+      if (e.item_id.startsWith('game/')) return (e.progress ?? 0) > 0
+      return e.status !== null && e.status !== PLANNING && !neverWatched(e)
+    })
     .map((e) => ({
       ...identity(e),
       year: e.item.release_datetime ? new Date(e.item.release_datetime).getUTCFullYear() : null,

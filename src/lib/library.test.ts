@@ -63,6 +63,19 @@ describe('toDetails', () => {
 })
 
 describe('fetchEntries', () => {
+  it('adds up the playtime of every session of a game', async () => {
+    const session = (progress: number) => entry({ item_id: 'game/igdb/1', progress })
+    const entries = await fetchEntries(async (path) => {
+      const results = !path.startsWith('game/')
+        ? []
+        : path.includes('separate_entries=1')
+          ? [session(0), session(45), session(15)]
+          : [session(0)]
+      return Response.json({ pagination: { total: results.length }, results })
+    })
+    expect(entries.map((e) => e.progress)).toEqual([60])
+  })
+
   it('pages through every type and drops duplicates', async () => {
     const asked: string[] = []
     const entries = await fetchEntries(async (path) => {
@@ -80,8 +93,8 @@ describe('fetchEntries', () => {
     expect(entries.map((e) => e.item_id).sort()).toEqual(
       [...[0, 1, 2, 3, 4].map((n) => `movie-${n}`), ...single.map((type) => `${type}-0`)].sort(),
     )
-    // Nine first pages, then two more of films; never the episodes.
-    expect(asked).toHaveLength(11)
+    // Nine first pages, two more of films, the game sessions; never the episodes.
+    expect(asked).toHaveLength(12)
     expect(asked.some((path) => path.startsWith('episode'))).toBe(false)
   })
 })
@@ -162,7 +175,6 @@ describe('series never watched', () => {
         entry('tv/tmdb/2', 0),
         entry('tv/tmdb/2/1', 4),
         entry('tv/tmdb/3', 0, 8),
-        entry('game/igdb/4', 0),
       ],
       'https://floppy.example.com',
     )
@@ -170,8 +182,32 @@ describe('series never watched', () => {
       'tv/tmdb/2',
       'season/tmdb/2/1',
       'tv/tmdb/3',
-      'game/igdb/4',
     ])
+  })
+})
+
+describe('games', () => {
+  const entry = (n: number, status: number, progress: number, score: number | null = null) => ({
+    item_id: `game/igdb/${n}`,
+    score,
+    status,
+    progress,
+    item: { title: `${n}`, media_type: 'game' },
+  })
+
+  it('keeps those played at least a minute, or rated, whatever their status', () => {
+    const kept = toMovies(
+      [
+        entry(1, 1, 0),
+        entry(2, 3, 0),
+        entry(3, 0, 1),
+        entry(4, 4, 90),
+        entry(5, 3, 0, 8),
+        entry(6, 0, 0),
+      ],
+      'https://floppy.example.com',
+    )
+    expect(kept.map((m) => m.title)).toEqual(['3', '4', '5'])
   })
 })
 

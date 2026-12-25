@@ -15,10 +15,30 @@ export class FloppyHttpError extends Error {
   }
 }
 
-async function page(get: Get, type: string, offset: number): Promise<Page> {
-  const response = await get(`${type}/?limit=${PAGE_SIZE}&offset=${offset}`)
+async function page(get: Get, type: string, offset: number, query = ''): Promise<Page> {
+  const response = await get(`${type}/?limit=${PAGE_SIZE}&offset=${offset}${query}`)
   if (!response.ok) throw new FloppyHttpError(response.status)
   return response.json()
+}
+
+/**
+ * Minutes played per game, over all its sessions: the library has one entry per
+ * game, with the time of its newest session only.
+ */
+async function playtimes(get: Get) {
+  const minutes = new Map<string, number>()
+  let offset = 0
+  let total = 1
+  while (offset < total) {
+    const { pagination, results } = await page(get, 'game', offset, '&separate_entries=1')
+    if (!results.length) break
+    for (const { item_id, progress } of results) {
+      minutes.set(item_id, (minutes.get(item_id) ?? 0) + (progress ?? 0))
+    }
+    offset += results.length
+    total = pagination.total
+  }
+  return minutes
 }
 
 /** Every tracked entry of every type: first pages give the totals, the rest follows in parallel. */
@@ -51,6 +71,9 @@ export async function fetchEntries(
       }
     }),
   )
+  const minutes = await playtimes(get)
   // An anime can also be listed as a series.
-  return [...new Map(pages.flatMap((p) => p.results).map((e) => [e.item_id, e])).values()]
+  return [...new Map(pages.flatMap((p) => p.results).map((e) => [e.item_id, e])).values()].map(
+    (e) => (minutes.has(e.item_id) ? { ...e, progress: minutes.get(e.item_id) } : e),
+  )
 }
