@@ -1,4 +1,5 @@
 import { rate, rating } from 'openskill'
+import { fit, type Game, type Prior } from './fit'
 import { familyOf, kindOf, KINDS, seasonNumber } from './kind'
 import type { Match, Movie } from './types'
 
@@ -86,18 +87,52 @@ function priors(movies: Movie[]) {
   )
 }
 
+/** Whether a season was finished between the last match of a series and `until`. */
+function isReopened({ playedAt, seasonsFinished }: RankedMovie, until: number) {
+  if (playedAt === undefined || !seasonsFinished) return false
+  return seasonsFinished.some((date) => {
+    const at = Date.parse(date)
+    return at > playedAt && at <= until
+  })
+}
+
 /**
  * A season finished since the last match of a series may change the opinion of
  * it: the series keeps its place, which is just less sure.
  */
 function reopen(title: RankedMovie, until: number): RankedMovie {
-  const { playedAt } = title
-  if (playedAt === undefined || !title.seasonsFinished) return title
-  const changed = title.seasonsFinished.some((date) => {
-    const at = Date.parse(date)
-    return at > playedAt && at <= until
-  })
-  return changed ? { ...title, sigma: Math.max(title.sigma, REOPENED_SIGMA), settled: 0 } : title
+  return isReopened(title, until)
+    ? { ...title, sigma: Math.max(title.sigma, REOPENED_SIGMA), settled: 0 }
+    : title
+}
+
+/**
+ * The mu of every title, fitted on the whole history (see `fit`). The replay
+ * still gives the rest: `sigma` and the counts, which drive the pairing.
+ *
+ * A reopened series starts over from the place it had then: its earlier matches
+ * keep informing its opponents, but no longer hold it there.
+ */
+function fitted(movies: Movie[], history: Match[]) {
+  const table = priors(movies)
+  const anchors = new Map<string, Prior>(table)
+  const games: Game[] = []
+  let then: Map<string, number> | undefined
+  for (const match of history) {
+    const at = Date.parse(match.createdAt)
+    const ids = match.ranking.filter((id) => table.has(id))
+    if (ids.length < 2) continue
+    const reopened = ids.filter((id) => isReopened(table.get(id)!, at))
+    if (reopened.length) {
+      then = fit(anchors, games, then)
+      for (const id of reopened) {
+        anchors.set(id, { mu: then.get(id)!, sigma: REOPENED_SIGMA, from: games.length })
+      }
+    }
+    for (const id of ids) table.set(id, { ...table.get(id)!, playedAt: at })
+    games.push({ ids, tie: match.tie ?? false })
+  }
+  return fit(anchors, games, then)
 }
 
 /**
@@ -155,14 +190,13 @@ function play(table: Map<string, RankedMovie>, match: Match) {
       matches: player.matches + 1,
       settled: player.settled + 1,
       playedAt: at,
-      value: valueFromMu(mu),
     })
   })
 }
 
 /**
  * Ratings are never stored: they are the Floppy priors with the match history
- * replayed on top. A new film or an edited rating is therefore picked up by the
+ * on top. A new film or an edited rating is therefore picked up by the
  * next library sync without any migration.
  *
  * The returned function remembers its last result: when the history has only
@@ -183,8 +217,14 @@ export function createRater() {
     const table = appended ? last!.table : priors(movies)
     for (let i = played; i < history.length; i++) play(table, history[i])
 
-    const shifts = seasonShifts([...table.values()])
-    const ranked = [...table.values()]
+    const mu = fitted(movies, history)
+    const titles = [...table.values()].map((title) => ({
+      ...title,
+      mu: mu.get(title.id)!,
+      value: valueFromMu(mu.get(title.id)!),
+    }))
+    const shifts = seasonShifts(titles)
+    const ranked = titles
       // Seasons finished after the last match of their series.
       .map((title) => withSeasons(reopen(title, Infinity), shifts))
       // Ties go by name, so that unrated titles mix with the median ones.
