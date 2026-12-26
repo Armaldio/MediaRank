@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import FilmSheet from '@/components/FilmSheet.vue'
+import { computed, watch } from 'vue'
 import Poster from '@/components/Poster.vue'
 import SwipeCard from '@/components/SwipeCard.vue'
 import { bracket, newCup } from '@/lib/cup'
 import { haptic } from '@/lib/haptic'
 import { useDetailsStore } from '@/stores/details'
 import { useRankingStore } from '@/stores/ranking'
+import { useSheetStore } from '@/stores/sheet'
 
 const ranking = useRankingStore()
 const pages = useDetailsStore()
-const opened = ref<string | null>(null)
+const sheet = useSheetStore()
 
 const byId = computed(() => new Map(ranking.ranked.map((m) => [m.id, m])))
 /** The cup of this kind, unless one of its titles has left the library. */
@@ -50,10 +50,8 @@ function choose(id: string) {
   haptic(state.value!.champion ? [30, 60, 80] : 12)
 }
 
-function chooseFromSheet() {
-  const id = opened.value
-  opened.value = null
-  if (id) choose(id)
+function open(id: string) {
+  sheet.open(id, () => films.value.some((f) => f.id === id) && choose(id))
 }
 
 function undo() {
@@ -84,7 +82,7 @@ function undo() {
         :unavailable="pages.failed[film.id]"
         @prefer="choose(film.id)"
         @reject="choose(films.find((f) => f.id !== film.id)!.id)"
-        @open="opened = film.id"
+        @open="open(film.id)"
       />
       <span class="versus" aria-hidden="true">VS</span>
     </div>
@@ -92,8 +90,10 @@ function undo() {
 
   <div v-else-if="champion" class="champion">
     <h2>Champion</h2>
-    <Poster :src="champion.poster" :title="champion.title" />
-    <p>{{ champion.title }}</p>
+    <button class="opener" @click="sheet.open(champion.id)">
+      <Poster :src="champion.poster" :title="champion.title" />
+      <span>{{ champion.title }}</span>
+    </button>
   </div>
 
   <div v-else class="empty">
@@ -108,14 +108,4 @@ function undo() {
       <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" /></svg>
     </button>
   </div>
-
-  <FilmSheet
-    v-if="opened && byId.has(opened)"
-    :key="opened"
-    :film="byId.get(opened)!"
-    :details="pages.cache[opened]?.details"
-    choosable
-    @close="opened = null"
-    @choose="chooseFromSheet"
-  />
 </template>

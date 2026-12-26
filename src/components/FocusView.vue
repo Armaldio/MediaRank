@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import FilmSheet from './FilmSheet.vue'
 import Poster from './Poster.vue'
 import SwipeCard from './SwipeCard.vue'
 import { afterDuel, skipRival, undoDuel } from '@/lib/focus'
@@ -10,11 +9,12 @@ import { kindOf } from '@/lib/kind'
 import { formatValue } from '@/lib/rating'
 import { useDetailsStore } from '@/stores/details'
 import { useRankingStore } from '@/stores/ranking'
+import { useSheetStore } from '@/stores/sheet'
 
 const ranking = useRankingStore()
 const pages = useDetailsStore()
+const sheet = useSheetStore()
 const router = useRouter()
-const opened = ref<string | null>(null)
 
 const focus = computed(() => ranking.focus!)
 /** The ranking the target belongs to, whatever kind is selected elsewhere. */
@@ -53,10 +53,8 @@ function judge(winner: string | null) {
 
 const other = (id: string) => films.value.find((f) => f.id !== id)!.id
 
-function chooseFromSheet() {
-  const id = opened.value
-  opened.value = null
-  if (id) judge(id)
+function open(id: string) {
+  sheet.open(id, () => films.value.some((f) => f.id === id) && judge(id))
 }
 
 function skip() {
@@ -77,7 +75,9 @@ function close() {
 
 <template>
   <header class="focus-head">
-    <strong>{{ target?.title }}</strong>
+    <button v-if="target" class="opener" @click="sheet.open(target.id)">
+      <strong>{{ target.title }}</strong>
+    </button>
     <span v-if="focus.rival" class="muted">Duel {{ focus.duels.length + 1 }}</span>
     <button class="round" aria-label="Stop" @click="close">
       <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -94,13 +94,15 @@ function close() {
       :unavailable="pages.failed[film.id]"
       @prefer="judge(film.id)"
       @reject="judge(other(film.id))"
-      @open="opened = film.id"
+      @open="open(film.id)"
     />
     <span class="versus" aria-hidden="true">VS</span>
   </div>
 
   <div v-else-if="target" class="champion">
-    <Poster :src="target.poster" :title="target.title" />
+    <button class="opener" :aria-label="target.title" @click="sheet.open(target.id)">
+      <Poster :src="target.poster" :title="target.title" />
+    </button>
     <p>
       #{{ place }} / {{ titles.length }}
       <template v-if="!ranking.hideScores"> · {{ formatValue(target) }}</template>
@@ -121,14 +123,4 @@ function close() {
       </button>
     </template>
   </div>
-
-  <FilmSheet
-    v-if="opened && byId.has(opened)"
-    :key="opened"
-    :film="byId.get(opened)!"
-    :details="pages.cache[opened]?.details"
-    choosable
-    @close="opened = null"
-    @choose="chooseFromSheet"
-  />
 </template>

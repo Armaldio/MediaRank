@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import CupView from '@/components/CupView.vue'
-import FilmSheet from '@/components/FilmSheet.vue'
 import FocusView from '@/components/FocusView.vue'
 import KindPicker from '@/components/KindPicker.vue'
 import RankList from '@/components/RankList.vue'
@@ -15,11 +14,11 @@ import type { Mode } from '@/lib/types'
 import { floppyMessages } from '@/services/floppy'
 import { useDetailsStore } from '@/stores/details'
 import { useRankingStore } from '@/stores/ranking'
+import { useSheetStore } from '@/stores/sheet'
 
 const ranking = useRankingStore()
 const pages = useDetailsStore()
-/** Film whose full page is open. */
-const opened = ref<string | null>(null)
+const sheet = useSheetStore()
 const current = ref<string[]>([])
 /** Bumped for each match, so that a film drawn twice gets a fresh card. */
 const round = ref(0)
@@ -104,10 +103,10 @@ function reject(id: string) {
   if (other) choose(other)
 }
 
-function chooseFromSheet() {
-  const id = opened.value
-  opened.value = null
-  if (id) choose(id)
+/** A duel can be answered from the page of either title. */
+function open(id: string) {
+  const pick = () => current.value.includes(id) && choose(id)
+  sheet.open(id, ranking.mode === 2 ? pick : undefined)
 }
 
 function skip() {
@@ -157,7 +156,7 @@ function undo() {
             :unavailable="pages.failed[film.id]"
             @prefer="choose(film.id)"
             @reject="reject(film.id)"
-            @open="opened = film.id"
+            @open="open(film.id)"
           />
           <span class="versus" aria-hidden="true">VS</span>
         </div>
@@ -167,7 +166,7 @@ function undo() {
           :films="films"
           :details="(id) => pages.cache[id]?.details"
           @reorder="current = $event"
-          @open="opened = $event"
+          @open="open($event)"
         />
         <div class="controls">
           <button class="round" aria-label="Undo" :disabled="!ranking.undoable.length" @click="undo">
@@ -196,14 +195,5 @@ function undo() {
         </template>
       </div>
     </template>
-    <FilmSheet
-      v-if="opened && byId.has(opened)"
-      :key="opened"
-      :film="byId.get(opened)!"
-      :details="pages.cache[opened]?.details"
-      :choosable="ranking.mode === 2"
-      @close="opened = null"
-      @choose="chooseFromSheet"
-    />
   </section>
 </template>

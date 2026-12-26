@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import TitleSheet from './components/TitleSheet.vue'
 import { useAuthStore } from './stores/auth'
 import { useRankingStore } from './stores/ranking'
 
@@ -41,6 +42,7 @@ onUnmounted(() => {
   <main class="page">
     <router-view />
   </main>
+  <TitleSheet v-if="auth.user" />
   <nav v-if="auth.user && !route.meta.guest" class="tabs">
     <router-link to="/">
       <svg viewBox="0 0 24 24"><path d="M4 5h6v14H4zM14 5h6v14h-6z" /></svg>

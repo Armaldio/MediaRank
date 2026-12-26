@@ -946,9 +946,17 @@ button {
     box-shadow: 0 16px 40px #0007;
   }
 
-  p {
+  p,
+  span:not(.poster) {
     font-size: 1.3rem;
     font-weight: 800;
+  }
+
+  .opener {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
   }
 }
 
@@ -1090,6 +1098,24 @@ button {
   .then {
     width: 84px;
   }
+
+  .then .opener {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cast-photo {
+    display: block;
+  }
+}
+
+/** A title, wherever its name or poster opens its page. */
+.opener {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
 }
 
 .focus-head {
@@ -1097,9 +1123,13 @@ button {
   align-items: center;
   gap: 10px;
 
-  strong {
+  > .opener {
     flex: 1;
     min-width: 0;
+  }
+
+  strong {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

@@ -6,8 +6,10 @@ import { kindOf } from '@/lib/kind'
 import { formatValue } from '@/lib/rating'
 import { activity, coverage, movers, STABLE_AFTER, type Move, type Unit } from '@/lib/progress'
 import { useRankingStore } from '@/stores/ranking'
+import { useSheetStore } from '@/stores/sheet'
 
 const ranking = useRankingStore()
+const sheet = useSheetStore()
 const unit = ref<Unit>('day')
 /** Bar whose count is spelled out. */
 const picked = ref<number | null>(null)
@@ -104,7 +106,15 @@ const groups = computed(() => {
     <div class="panel">
       <h2>Last 7 days</h2>
       <ul v-if="groups.length" class="list">
-        <li v-for="move in groups" :key="move.title.id" class="row">
+        <li
+          v-for="move in groups"
+          :key="move.title.id"
+          class="row"
+          role="button"
+          tabindex="0"
+          @click="sheet.open(move.title.id)"
+          @keydown.enter="sheet.open(move.title.id)"
+        >
           <span class="thumb"><Poster :src="move.title.poster" :title="move.title.title" /></span>
           <span class="info">
             <span class="row-title">{{ move.title.title }}</span>
