@@ -7,8 +7,10 @@ import { decade, groups, surprises } from '@/lib/profile'
 import type { RankedMovie } from '@/lib/rating'
 import { needsFacts, useFactsStore } from '@/stores/facts'
 import { useRankingStore } from '@/stores/ranking'
+import { useSheetStore } from '@/stores/sheet'
 
 const ranking = useRankingStore()
+const sheet = useSheetStore()
 const store = useFactsStore()
 
 const wanted = computed(() => ranking.visible.map((t) => t.id).filter(needsFacts))
@@ -59,7 +61,15 @@ const surprising = computed(() => surprises(ranking.visible))
     <div class="panel">
       <h2>Surprises</h2>
       <ul v-if="surprising.length" class="list">
-        <li v-for="{ title, gap } in surprising" :key="title.id" class="row">
+        <li
+          v-for="{ title, gap } in surprising"
+          :key="title.id"
+          class="row"
+          role="button"
+          tabindex="0"
+          @click="sheet.open(title.id)"
+          @keydown.enter="sheet.open(title.id)"
+        >
           <span class="thumb"><Poster :src="title.poster" :title="title.title" /></span>
           <span class="info">
             <span class="row-title">{{ title.title }}</span>

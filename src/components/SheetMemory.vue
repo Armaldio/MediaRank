@@ -6,10 +6,12 @@ import { around, trailerUrl } from '@/lib/memory'
 import type { RankedMovie } from '@/lib/rating'
 import { useDetailsStore } from '@/stores/details'
 import { useRankingStore } from '@/stores/ranking'
+import { useSheetStore } from '@/stores/sheet'
 
 const props = defineProps<{ film: RankedMovie }>()
 const ranking = useRankingStore()
 const pages = useDetailsStore()
+const sheet = useSheetStore()
 
 const trailer = computed(() => trailerUrl(props.film))
 const then = computed(() => around(props.film, ranking.movies))
@@ -28,7 +30,9 @@ const rows = computed(() =>
   seasons.value.flatMap((season) => {
     const episodes = pages.cache[season.id]?.details.episodeList ?? []
     const label = season.title.split(' · ').pop()!
-    return episodes.length ? [{ id: season.id, label, episodes }] : []
+    /** A series links to the page of each season, even one with no episode listed. */
+    const linked = season.id !== props.film.id
+    return linked || episodes.length ? [{ id: season.id, label, linked, episodes }] : []
   }),
 )
 </script>
@@ -39,8 +43,11 @@ const rows = computed(() =>
   </a>
 
   <section v-for="row in rows" :key="row.id" class="strip">
-    <h3>{{ row.label }}</h3>
-    <ul>
+    <h3>
+      <button v-if="row.linked" class="opener" @click="sheet.open(row.id)">{{ row.label }} ›</button>
+      <template v-else>{{ row.label }}</template>
+    </h3>
+    <ul v-if="row.episodes.length">
       <li v-for="episode in row.episodes" :key="episode.number" class="episode">
         <img v-if="episode.image" :src="episode.image" alt="" loading="lazy" />
         <span>{{ episode.number }}. {{ episode.title }}</span>
@@ -52,8 +59,10 @@ const rows = computed(() =>
     <h3>Around the same time</h3>
     <ul>
       <li v-for="other in then" :key="other.id" class="then">
-        <div class="cast-photo"><Poster :src="other.poster" :title="other.title" /></div>
-        <span>{{ other.title }}</span>
+        <button class="opener" @click="sheet.open(other.id)">
+          <span class="cast-photo"><Poster :src="other.poster" :title="other.title" /></span>
+          <span>{{ other.title }}</span>
+        </button>
       </li>
     </ul>
   </section>
