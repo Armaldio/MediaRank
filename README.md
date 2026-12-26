@@ -16,6 +16,12 @@ rebuilds them from the Floppy ratings and the match history.
 A duel is a two-player match, which can also end in a tie. In a top 3 you drag the three films into order, then validate: it is
 rated as a single three-player match (Plackett-Luce, the OpenSkill default).
 
+A value comes from all the matches at once, not from each in turn: the values that best explain
+every answer, each title held near its initial `mu`. So once B has beaten C, the earlier win of A
+over B counts for more, and the order of the answers does not matter. OpenSkill, played match after
+match, still gives `sigma`, which drives the choice of the next match. A series reopened by a new
+season starts over from the place it had.
+
 Films, series (anime included), seasons, games, board games and books (manga and comics included)
 each have their own ranking. Single episodes and the watchlist are left out, as are unrated series and seasons with no episode
 watched.

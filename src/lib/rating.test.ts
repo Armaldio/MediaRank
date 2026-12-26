@@ -61,10 +61,25 @@ describe('rateLibrary', () => {
 
   it('rates a top 3 as one three-player match, not as separate duels', () => {
     const movies = [movie('a', null), movie('b', null), movie('c', null)]
-    const [first, second, third] = rateLibrary(movies, [match(['a', 'b', 'c'])])
+    const ranked = rateLibrary(movies, [match(['a', 'b', 'c'])])
     const expected = rate([[rating()], [rating()], [rating()]])
-    expect([first, second, third].map((m) => [m.matches, m.mu, m.sigma])).toEqual(
-      expected.map(([r]) => [1, r.mu, r.sigma]),
+    expect(ranked.map((m) => [m.matches, m.sigma])).toEqual(expected.map(([r]) => [1, r.sigma]))
+    const duels = rateLibrary(movies, [match(['a', 'b'], 1), match(['a', 'c'], 2), match(['b', 'c'], 3)])
+    expect(ranked[0].mu).toBeLessThan(duels[0].mu)
+  })
+
+  it('carries a later match over to those who did not play it', () => {
+    const movies = [movie('a', null), movie('b', null), movie('c', null)]
+    const mu = (matches: Match[]) => rateLibrary(movies, matches).find((m) => m.title === 'a')!.mu
+    expect(mu([match(['a', 'b'], 1), match(['b', 'c'], 2)])).toBeGreaterThan(mu([match(['a', 'b'])]))
+  })
+
+  it('does not depend on the order of the answers', () => {
+    const movies = [movie('a', 8), movie('b', 7), movie('c', null)]
+    const values = (matches: Match[]) =>
+      rateLibrary(movies, matches).map((m) => [m.title, m.value.toFixed(2)])
+    expect(values([match(['c', 'a'], 1), match(['a', 'b'], 2)])).toEqual(
+      values([match(['a', 'b'], 1), match(['c', 'a'], 2)]),
     )
   })
 
@@ -234,6 +249,13 @@ describe('a new season', () => {
     const after = show(series(['2026-02-01']), [duel(1), win])
     expect(after.value).toBeGreaterThan(before.value)
     expect(after.settled).toBe(1)
+  })
+
+  it('keeps its place until it plays again', () => {
+    const win = { ...duel(1), ranking: ['tv/x/show', 'tv/x/other'] }
+    const movies = series(['2026-02-01'])
+    const before = show(series(), [win, duel(2), duel(3)])
+    expect(show(movies, [win, duel(2), duel(3)]).mu).toBe(before.mu)
   })
 
   it('changes nothing for seasons finished before its matches', () => {
