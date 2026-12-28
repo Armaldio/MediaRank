@@ -58,8 +58,9 @@ seasons and what you finished around the same time.
 A series keeps its place when you complete a new season of it, but that place counts as unsure
 again: it comes back in matches and can move a lot.
 
-Titles never compared come first, then those with fewer than 5 matches, then the rest. Within each
-group, matches start with what you finished recently and with what may still reach the top.
+A title just shown, answered or skipped, waits 10 screens before coming back (fewer when there are
+not enough titles). Titles never compared come first, then those with fewer than 5 matches, then the
+rest. Within each group, matches start with what you finished recently and with what may still reach the top.
 Opponents are of similar strength (within one Floppy point when possible) and, among those, the least
 compared. The recency bonus halves every 180 days, and fades as a title plays. A title skipped twice
 stops jumping the queue until the app is reopened.

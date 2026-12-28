@@ -212,6 +212,49 @@ describe('nextMatch', () => {
     expect(matches.length).toBeLessThan(45)
   })
 
+  /** Recently finished titles are the most wanted: they are the ones that came back. */
+  const dated = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      ...movie(`d${i}`, 7),
+      watchedAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(),
+    }))
+
+  it('keeps a title away for 10 matches, as opponent too', () => {
+    const movies = dated(80)
+    const rater = createRater()
+    for (const size of [2, 3] as const) {
+      const matches: Match[] = []
+      for (let n = 1; n <= 60; n++) {
+        const set = nextMatch(rater(movies, matches), matches, size)!.map((t) => t.id)
+        const shown = matches.slice(-10).flatMap((m) => m.ranking)
+        expect(set.filter((id) => shown.includes(id))).toEqual([])
+        matches.push({ ...match([], n), ranking: set })
+      }
+    }
+  })
+
+  it('keeps skipped titles away as well', () => {
+    const titles = rateLibrary(dated(80), [])
+    const skipped = new Set<string>()
+    for (let n = 0; n < 30; n++) {
+      const set = nextMatch(titles, [], 2, skipped)!.map((t) => t.id)
+      const shown = [...skipped].slice(-10).join('|').split('|')
+      expect(set.filter((id) => shown.includes(id))).toEqual([])
+      skipped.add(setKey(set))
+    }
+  })
+
+  it('still draws from a selection too small for the full wait', () => {
+    const titles = rateLibrary(dated(12), [])
+    const matches: Match[] = []
+    for (let n = 1; n <= 30; n++) {
+      const set = nextMatch(titles, matches, 3)!.map((t) => t.id)
+      const shown = matches.slice(-2).flatMap((m) => m.ranking)
+      expect(set.filter((id) => shown.includes(id))).toEqual([])
+      matches.push({ ...match([], n), ranking: set })
+    }
+  })
+
   it('wants a title less once it has played', () => {
     const [title] = library
     expect(priority({ ...title, settled: 3 }, 0)).toBeLessThan(priority(title, 0))

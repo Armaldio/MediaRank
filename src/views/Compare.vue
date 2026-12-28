@@ -22,7 +22,6 @@ const sheet = useSheetStore()
 const current = ref<string[]>([])
 /** Bumped for each match, so that a film drawn twice gets a fresh card. */
 const round = ref(0)
-const skipped = new Set<string>()
 /** The next match, drawn ahead so that its pages and pictures are ready. */
 let upcoming: string[] = []
 
@@ -47,7 +46,7 @@ function byRank(ids: string[]) {
 
 function pickIds(titles: typeof ranking.visible) {
   if (ranking.mode === 'cup') return []
-  return nextMatch(titles, ranking.matches, ranking.mode, skipped)?.map((m) => m.id) ?? []
+  return nextMatch(titles, ranking.matches, ranking.mode, ranking.skipped)?.map((m) => m.id) ?? []
 }
 
 function prepare() {
@@ -110,7 +109,7 @@ function open(id: string) {
 }
 
 function skip() {
-  skipped.add(setKey(current.value))
+  ranking.skipped.add(setKey(current.value))
   draw()
 }
 
