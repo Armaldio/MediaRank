@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import BestWorst from '@/components/BestWorst.vue'
 import CupView from '@/components/CupView.vue'
 import FocusView from '@/components/FocusView.vue'
 import KindPicker from '@/components/KindPicker.vue'
@@ -102,6 +103,13 @@ function reject(id: string) {
   if (other) choose(other)
 }
 
+/** Best and worst of five: already in order. */
+function answer(ids: string[]) {
+  haptic()
+  ranking.record(ids)
+  draw()
+}
+
 /** A duel can be answered from the page of either title. */
 function open(id: string) {
   const pick = () => current.value.includes(id) && choose(id)
@@ -138,6 +146,7 @@ function undo() {
       <div class="segmented pills" role="group" aria-label="Match type">
         <button :aria-pressed="ranking.mode === 2" @click="ranking.mode = 2">1v1</button>
         <button :aria-pressed="ranking.mode === 3" @click="ranking.mode = 3">Top 3</button>
+        <button :aria-pressed="ranking.mode === 5" @click="ranking.mode = 5">Best/Worst</button>
         <button :aria-pressed="ranking.mode === 'cup'" @click="ranking.mode = 'cup'">Cup</button>
       </div>
     </header>
@@ -159,6 +168,13 @@ function undo() {
           />
           <span class="versus" aria-hidden="true">VS</span>
         </div>
+        <BestWorst
+          v-else-if="ranking.mode === 5"
+          :key="`five-${round}`"
+          :films="films"
+          @answer="answer"
+          @open="open($event)"
+        />
         <RankList
           v-else
           :key="round"
@@ -174,7 +190,7 @@ function undo() {
           <button v-if="ranking.mode === 3" class="button validate" @click="validate">
             Validate
           </button>
-          <button v-else class="round" aria-label="Tie" @click="tie">
+          <button v-else-if="ranking.mode === 2" class="round" aria-label="Tie" @click="tie">
             <svg viewBox="0 0 24 24"><path d="M6 9h12M6 15h12" /></svg>
           </button>
           <button class="round" aria-label="Skip" @click="skip">

@@ -18,7 +18,10 @@ export interface Movie {
   makers?: string[]
 }
 
-/** One duel or top-3: film ids, best first. */
+/**
+ * One duel or top 3: film ids, best first. With five ids it is a best and worst:
+ * only the first and the last say something, the three others are not ordered.
+ */
 export interface Match {
   id: string
   ranking: string[]
@@ -27,4 +30,5 @@ export interface Match {
   createdAt: string
 }
 
-export type Mode = 2 | 3
+/** Titles per match; 5 is a best and worst. */
+export type Mode = 2 | 3 | 5

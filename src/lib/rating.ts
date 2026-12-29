@@ -1,9 +1,8 @@
-import { rate, rating } from 'openskill'
-import { fit, type Game, type Prior } from './fit'
+import { BEST_WORST, fit, type Game, type Prior } from './fit'
 import { familyOf, kindOf, KINDS, seasonNumber } from './kind'
 import type { Match, Movie } from './types'
 
-/** OpenSkill defaults. */
+/** Scale of the ratings, that of OpenSkill's defaults. */
 const MU = 25
 const SIGMA = 25 / 3
 /** A Floppy rating is real information, so a rated film starts half as uncertain. */
@@ -107,8 +106,7 @@ function reopen(title: RankedMovie, until: number): RankedMovie {
 }
 
 /**
- * The mu of every title, fitted on the whole history (see `fit`). The replay
- * still gives the rest: `sigma` and the counts, which drive the pairing.
+ * The `mu` and `sigma` of every title, fitted on the whole history (see `fit`).
  *
  * A reopened series starts over from the place it had then: its earlier matches
  * keep informing its opponents, but no longer hold it there.
@@ -117,16 +115,17 @@ function fitted(movies: Movie[], history: Match[]) {
   const table = priors(movies)
   const anchors = new Map<string, Prior>(table)
   const games: Game[] = []
-  let then: Map<string, number> | undefined
+  let then: ReturnType<typeof fit> | undefined
   for (const match of history) {
     const at = Date.parse(match.createdAt)
     const ids = match.ranking.filter((id) => table.has(id))
-    if (ids.length < 2) continue
+    // Without all five, the first and last left are not the best and worst chosen.
+    if (ids.length < 2 || (match.ranking.length === BEST_WORST && ids.length < BEST_WORST)) continue
     const reopened = ids.filter((id) => isReopened(table.get(id)!, at))
     if (reopened.length) {
       then = fit(anchors, games, then)
       for (const id of reopened) {
-        anchors.set(id, { mu: then.get(id)!, sigma: REOPENED_SIGMA, from: games.length })
+        anchors.set(id, { mu: then.get(id)!.mu, sigma: REOPENED_SIGMA, from: games.length })
       }
     }
     for (const id of ids) table.set(id, { ...table.get(id)!, playedAt: at })
@@ -168,7 +167,7 @@ function withSeasons(title: RankedMovie, shifts: Map<string, number>): RankedMov
   return { ...title, mu, value: valueFromMu(mu), seasonShift: shift / MU_PER_POINT }
 }
 
-/** Entries are replaced, not edited: earlier results stay as they were. */
+/** Counts the matches of each title. Entries are replaced, not edited. */
 function play(table: Map<string, RankedMovie>, match: Match) {
   // Films that left the library are dropped; the others keep their order.
   const at = Date.parse(match.createdAt)
@@ -176,22 +175,15 @@ function play(table: Map<string, RankedMovie>, match: Match) {
     const title = table.get(id)
     return title ? [reopen(title, at)] : []
   })
-  if (players.length < 2) return
-  const results = rate(
-    players.map((p) => [rating({ mu: p.mu, sigma: p.sigma })]),
-    match.tie ? { rank: players.map(() => 1) } : undefined,
-  )
-  players.forEach((player, i) => {
-    const [{ mu, sigma }] = results[i]
+  if (players.length < (match.ranking.length === BEST_WORST ? BEST_WORST : 2)) return
+  for (const player of players) {
     table.set(player.id, {
       ...player,
-      mu,
-      sigma,
       matches: player.matches + 1,
       settled: player.settled + 1,
       playedAt: at,
     })
-  })
+  }
 }
 
 /**
@@ -217,12 +209,11 @@ export function createRater() {
     const table = appended ? last!.table : priors(movies)
     for (let i = played; i < history.length; i++) play(table, history[i])
 
-    const mu = fitted(movies, history)
-    const titles = [...table.values()].map((title) => ({
-      ...title,
-      mu: mu.get(title.id)!,
-      value: valueFromMu(mu.get(title.id)!),
-    }))
+    const ratings = fitted(movies, history)
+    const titles = [...table.values()].map((title) => {
+      const { mu, sigma } = ratings.get(title.id)!
+      return { ...title, mu, sigma, value: valueFromMu(mu) }
+    })
     const shifts = seasonShifts(titles)
     const ranked = titles
       // Seasons finished after the last match of their series.
