@@ -7,7 +7,8 @@ Installable PWA, built for phones. Vue 3, TypeScript, Vite, Pinia, Supabase.
 ## How ratings work
 
 Ratings are never stored: each device rebuilds them from the Floppy ratings and the match history.
-Each title has a value `mu` and an uncertainty `sigma`, on OpenSkill's usual scale.
+Each title has a value `mu`, given by the formula below, and an uncertainty `sigma`, given by
+[OpenSkill](https://github.com/philihp/openskill.js) played match after match.
 
 ### Before any match
 
@@ -42,19 +43,12 @@ likelihood `L`:
 maximise   log P(mu) = − Σ titles (mu − mu0)² / (2 sigma0²) + Σ answers log L
 ```
 
-`sigma` is how sharply that maximum is held (Laplace approximation, one title at a time):
+`mu` is found by Newton steps, one title after the other (`src/lib/fit.ts`). So once B has beaten C,
+the earlier win of A over B counts for more, and the order of the answers does not matter.
 
-```
-sigma = 1 / √( −∂² log P / ∂mu² )
-      = 1 / √( 1/sigma0² + Σ choices p (1 − p) / β² )
-```
-
-where `p` is the chance the title had in each choice it took part in. A choice with a known outcome
-teaches little. `mu` is found by Newton steps, one title after the other (`src/lib/fit.ts`).
-
-So once B has beaten C, the earlier win of A over B counts for more, and the order of the answers
-does not matter. `sigma` drives the choice of the next match. A series reopened by a new season
-starts over from the place it had: `mu0` is that place, `sigma0` is `0.75 × 25/3`.
+`sigma` drives the choice of the next match. For it, OpenSkill takes a best and worst as one match of
+five with the three others level. A series reopened by a new season starts over from the place it
+had.
 
 A top 3 is ordered by dragging, then validated. **Best/Worst** shows five titles: pick the best and
 the worst, nothing to order.

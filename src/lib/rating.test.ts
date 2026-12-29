@@ -1,3 +1,4 @@
+import { rate, rating } from 'openskill'
 import { describe, expect, it } from 'vitest'
 import { nextMatch, priority, setKey } from './pairing'
 import { createRater, formatValue, rateLibrary, unratedPrior } from './rating'
@@ -58,7 +59,14 @@ describe('rateLibrary', () => {
     expect(order(movies, [match(['c', 'a', 'b'])])).toEqual(['c', 'a', 'b'])
   })
 
-  it('is the maximum of the documented log P, with sigma from its curvature', () => {
+  it('rates a top 3 as one three-player match, not as separate duels', () => {
+    const movies = ['a', 'b', 'c'].map((id) => movie(id, null))
+    const ranked = rateLibrary(movies, [match(['a', 'b', 'c'])])
+    const expected = rate([[rating()], [rating()], [rating()]])
+    expect(ranked.map((m) => [m.matches, m.sigma])).toEqual(expected.map(([r]) => [1, r.sigma]))
+  })
+
+  it('gives the values at the maximum of the documented log P', () => {
     const beta = 25 / 6
     const ids = ['a', 'b', 'c', 'd', 'e']
     const movies = ids.map((id) => movie(id, 5))
@@ -84,8 +92,6 @@ describe('rateLibrary', () => {
     mu.forEach((_, i) => {
       const at = (step: number) => posterior(mu.map((v, j) => (i === j ? v + step : v)))
       expect((at(h) - at(-h)) / (2 * h)).toBeCloseTo(0, 3)
-      const curve = -(at(h) - 2 * at(0) + at(-h)) / h ** 2
-      expect(fitted[i].sigma).toBeCloseTo(1 / Math.sqrt(curve), 2)
     })
   })
 
