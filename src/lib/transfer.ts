@@ -14,7 +14,7 @@ function isMatch(value: unknown): value is Match {
     typeof id === 'string' &&
     UUID.test(id) &&
     Array.isArray(ranking) &&
-    (ranking.length === 2 || ranking.length === 3) &&
+    [2, 3, 5].includes(ranking.length) &&
     ranking.every((item) => typeof item === 'string') &&
     (tie === undefined || typeof tie === 'boolean') &&
     !Number.isNaN(Date.parse(createdAt))

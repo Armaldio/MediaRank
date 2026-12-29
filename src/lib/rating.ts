@@ -1,5 +1,5 @@
 import { rate, rating } from 'openskill'
-import { fit, type Game, type Prior } from './fit'
+import { BEST_WORST, fit, type Game, type Prior } from './fit'
 import { familyOf, kindOf, KINDS, seasonNumber } from './kind'
 import type { Match, Movie } from './types'
 
@@ -121,7 +121,8 @@ function fitted(movies: Movie[], history: Match[]) {
   for (const match of history) {
     const at = Date.parse(match.createdAt)
     const ids = match.ranking.filter((id) => table.has(id))
-    if (ids.length < 2) continue
+    // Without all five, the first and last left are not the best and worst chosen.
+    if (ids.length < 2 || (match.ranking.length === BEST_WORST && ids.length < BEST_WORST)) continue
     const reopened = ids.filter((id) => isReopened(table.get(id)!, at))
     if (reopened.length) {
       then = fit(anchors, games, then)
@@ -176,10 +177,13 @@ function play(table: Map<string, RankedMovie>, match: Match) {
     const title = table.get(id)
     return title ? [reopen(title, at)] : []
   })
-  if (players.length < 2) return
+  const five = match.ranking.length === BEST_WORST
+  if (players.length < (five ? BEST_WORST : 2)) return
+  // Best and worst: the three in between are level.
+  const rank = match.tie ? players.map(() => 1) : five ? [1, 2, 2, 2, 3] : undefined
   const results = rate(
     players.map((p) => [rating({ mu: p.mu, sigma: p.sigma })]),
-    match.tie ? { rank: players.map(() => 1) } : undefined,
+    rank && { rank },
   )
   players.forEach((player, i) => {
     const [{ mu, sigma }] = results[i]

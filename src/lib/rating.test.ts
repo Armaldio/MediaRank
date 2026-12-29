@@ -60,12 +60,54 @@ describe('rateLibrary', () => {
   })
 
   it('rates a top 3 as one three-player match, not as separate duels', () => {
-    const movies = [movie('a', null), movie('b', null), movie('c', null)]
+    const movies = ['a', 'b', 'c'].map((id) => movie(id, null))
     const ranked = rateLibrary(movies, [match(['a', 'b', 'c'])])
     const expected = rate([[rating()], [rating()], [rating()]])
     expect(ranked.map((m) => [m.matches, m.sigma])).toEqual(expected.map(([r]) => [1, r.sigma]))
-    const duels = rateLibrary(movies, [match(['a', 'b'], 1), match(['a', 'c'], 2), match(['b', 'c'], 3)])
-    expect(ranked[0].mu).toBeLessThan(duels[0].mu)
+  })
+
+  it('gives the values at the maximum of the documented log P', () => {
+    const beta = 25 / 6
+    const ids = ['a', 'b', 'c', 'd', 'e']
+    const movies = ids.map((id) => movie(id, 5))
+    const history = [
+      match(['a', 'b', 'c', 'd', 'e'], 1), // best a, worst e
+      match(['c', 'b', 'd'], 2),
+      match(['e', 'a'], 3),
+    ]
+    const ranked = rateLibrary(movies, history)
+    const fitted = ids.map((id) => ranked.find((t) => t.title === id)!)
+    /** log p(w, S), and with `sign` −1 the choice of the lowest. */
+    const logP = (mu: number[], w: number, among: number[], sign = 1) =>
+      (sign * mu[w]) / beta - Math.log(among.reduce((s, j) => s + Math.exp((sign * mu[j]) / beta), 0))
+    const posterior = (mu: number[]) =>
+      mu.reduce((s, value) => s - (value - 25) ** 2 / (2 * (25 / 6) ** 2), 0) +
+      logP(mu, 0, [0, 1, 2, 3, 4]) +
+      logP(mu, 4, [1, 2, 3, 4], -1) +
+      logP(mu, 2, [2, 1, 3]) +
+      logP(mu, 1, [1, 3]) +
+      logP(mu, 4, [4, 0])
+    const mu = fitted.map((t) => t.mu)
+    const h = 1e-3
+    mu.forEach((_, i) => {
+      const at = (step: number) => posterior(mu.map((v, j) => (i === j ? v + step : v)))
+      expect((at(h) - at(-h)) / (2 * h)).toBeCloseTo(0, 3)
+    })
+  })
+
+  it('takes from a best and worst of five only who is above the three others and below', () => {
+    const movies = ['a', 'b', 'c', 'd', 'e'].map((id) => movie(id, 5))
+    const ranked = rateLibrary(movies, [match(['d', 'a', 'b', 'c', 'e'])])
+    expect(ranked[0].title).toBe('d')
+    expect(ranked[4].title).toBe('e')
+    expect(ranked[1].mu).toBeCloseTo(ranked[3].mu, 2)
+    expect(ranked.map((t) => t.matches)).toEqual([1, 1, 1, 1, 1])
+  })
+
+  it('ignores a best and worst of five once one of its titles has left', () => {
+    const movies = ['a', 'b', 'c', 'd'].map((id) => movie(id, 5))
+    const ranked = rateLibrary(movies, [match(['e', 'a', 'b', 'c', 'd'])])
+    expect(ranked.map((t) => [t.matches, t.mu])).toEqual(movies.map(() => [0, 25]))
   })
 
   it('carries a later match over to those who did not play it', () => {
@@ -210,6 +252,49 @@ describe('nextMatch', () => {
       matches.push({ ...match([], matches.length + 1), ranking: set.map((t) => t.id) })
     }
     expect(matches.length).toBeLessThan(45)
+  })
+
+  /** Recently finished titles are the most wanted: they are the ones that came back. */
+  const dated = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      ...movie(`d${i}`, 7),
+      watchedAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(),
+    }))
+
+  it('keeps a title away for 10 matches, as opponent too', () => {
+    const movies = dated(80)
+    const rater = createRater()
+    for (const size of [2, 3] as const) {
+      const matches: Match[] = []
+      for (let n = 1; n <= 60; n++) {
+        const set = nextMatch(rater(movies, matches), matches, size)!.map((t) => t.id)
+        const shown = matches.slice(-10).flatMap((m) => m.ranking)
+        expect(set.filter((id) => shown.includes(id))).toEqual([])
+        matches.push({ ...match([], n), ranking: set })
+      }
+    }
+  })
+
+  it('keeps skipped titles away as well', () => {
+    const titles = rateLibrary(dated(80), [])
+    const skipped = new Set<string>()
+    for (let n = 0; n < 30; n++) {
+      const set = nextMatch(titles, [], 2, skipped)!.map((t) => t.id)
+      const shown = [...skipped].slice(-10).join('|').split('|')
+      expect(set.filter((id) => shown.includes(id))).toEqual([])
+      skipped.add(setKey(set))
+    }
+  })
+
+  it('still draws from a selection too small for the full wait', () => {
+    const titles = rateLibrary(dated(12), [])
+    const matches: Match[] = []
+    for (let n = 1; n <= 30; n++) {
+      const set = nextMatch(titles, matches, 3)!.map((t) => t.id)
+      const shown = matches.slice(-2).flatMap((m) => m.ranking)
+      expect(set.filter((id) => shown.includes(id))).toEqual([])
+      matches.push({ ...match([], n), ranking: set })
+    }
   })
 
   it('wants a title less once it has played', () => {

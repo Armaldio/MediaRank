@@ -45,6 +45,9 @@ export const useRankingStore = defineStore(
     /** Matches made in this session, for undo. */
     const undoable = ref<string[]>([])
 
+    /** Sets passed over, until the app is reopened. */
+    const skipped = new Set<string>()
+
     const rater = createRater()
     const ranked = computed(() => rater(movies.value, matches.value))
     const kinds = computed(() => KINDS.filter((k) => movies.value.some((m) => kindOf(m.id) === k)))
@@ -64,6 +67,7 @@ export const useRankingStore = defineStore(
     function reset(userId: string | null) {
       useDetailsStore().clear()
       useFactsStore().clear()
+      skipped.clear()
       cups.value = {}
       focus.value = null
       owner.value = userId
@@ -272,6 +276,7 @@ export const useRankingStore = defineStore(
       progress,
       error,
       undoable,
+      skipped,
       ranked,
       claim,
       release,

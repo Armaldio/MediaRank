@@ -11,6 +11,9 @@ const CLOSE = 2.5
 /** Skips after which a title no longer jumps the queue. */
 const SKIPS_ALLOWED = 2
 
+/** Screens before a title may come back, when the library is large enough. */
+const COOLDOWN = 10
+
 /** Days after which the bonus of a recent title has halved. */
 const HALF_LIFE = 180
 
@@ -65,10 +68,28 @@ function skipCounts(skipped: ReadonlySet<string>) {
 }
 
 /**
+ * The titles of the last matches and skips among `movies`: they wait before coming
+ * back. Fewer screens in a small selection, so that half of it stays available.
+ */
+function cooling(movies: RankedMovie[], matches: Match[], size: Mode, skipped: ReadonlySet<string>) {
+  const span = Math.min(COOLDOWN, Math.floor(movies.length / (2 * size)))
+  if (!span) return new Set<string>()
+  const here = new Set(movies.map((m) => m.id))
+  const last = (screens: string[][]) =>
+    screens.filter((ids) => ids.some((id) => here.has(id))).slice(-span)
+  return new Set(
+    [
+      ...last(matches.map((m) => m.ranking)),
+      ...last([...skipped].map((key) => key.split('|'))),
+    ].flat(),
+  )
+}
+
+/**
  * Picks the titles of the next match, avoiding sets already played or skipped.
  *
- * The first one comes from the lowest `tier` there is, the most wanted first
- * (see `priority`). Its opponents are of similar strength and, among those, the
+ * Titles just shown wait (see `cooling`). Among the others, the first one comes
+ * from the lowest `tier` there is, the most wanted first (see `priority`). Its opponents are of similar strength and, among those, the
  * least compared, so that one match often places two new titles.
  */
 export function nextMatch(
@@ -81,7 +102,7 @@ export function nextMatch(
 ): RankedMovie[] | null {
   if (movies.length < size) return null
   const played = new Set([...matches.map((m) => setKey(m.ranking)), ...skipped])
-  const recent = new Set(matches.slice(-3).flatMap((m) => m.ranking))
+  const recent = cooling(movies, matches, size, skipped)
   const skips = skipCounts(skipped)
   const wanted = new Map(movies.map((m) => [m.id, priority(m, now)]))
   const fresh = new Map(movies.map((m) => [m.id, recency(m, now)]))
@@ -102,9 +123,11 @@ export function nextMatch(
 
   for (const anchor of [...head, ...anchors.filter((m) => !head.includes(m))]) {
     const distance = (m: RankedMovie) => Math.abs(m.mu - anchor.mu)
-    // Lower is better: how far first, in Floppy points, then how compared.
+    // Lower is better: not just shown, then how far in Floppy points, then how compared.
     const fit = (m: RankedMovie) =>
-      Math.max(1, Math.ceil(distance(m) / CLOSE)) * 3 + rank.get(m.id)!
+      (recent.has(m.id) ? 1000 : 0) +
+      Math.max(1, Math.ceil(distance(m) / CLOSE)) * 3 +
+      rank.get(m.id)!
     const others = shuffle(
       movies.filter((m) => m.id !== anchor.id),
       random,

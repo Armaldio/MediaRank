@@ -200,6 +200,66 @@ button {
   list-style: none;
 }
 
+.best-worst {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 120px));
+  align-content: center;
+  gap: 8px;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 6px;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    background: var(--surface);
+
+    &.best {
+      border-color: var(--accent);
+    }
+
+    &.worst {
+      border-color: var(--muted);
+      opacity: 0.6;
+    }
+  }
+
+  .opener {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+
+  .poster {
+    width: auto;
+    height: 100%;
+    border-radius: 8px;
+  }
+
+  .up[aria-pressed='true'],
+  .down[aria-pressed='true'] {
+    background: var(--accent-gradient);
+  }
+
+  .round {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+}
+
 .rank-row {
   position: relative;
   display: flex;

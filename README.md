@@ -1,26 +1,57 @@
 # MovieRank
 
-Rank the films of your [Floppy](https://github.com/dannyvfilms/Floppy) library through duels and top 3s.
+Rank the films of your [Floppy](https://github.com/dannyvfilms/Floppy) library through duels, top 3s
+and best/worst of five.
 Installable PWA, built for phones. Vue 3, TypeScript, Vite, Pinia, Supabase.
 
 ## How ratings work
 
-Ratings use [OpenSkill](https://github.com/philihp/openskill.js) and are never stored: each device
-rebuilds them from the Floppy ratings and the match history.
+Ratings are never stored: each device rebuilds them from the Floppy ratings and the match history.
+Each title has a value `mu`, given by the formula below, and an uncertainty `sigma`, given by
+[OpenSkill](https://github.com/philihp/openskill.js) played match after match.
 
-| Film                  | Initial `mu`                       | Initial `sigma` |
-| --------------------- | ---------------------------------- | --------------- |
-| Rated `s` out of 10   | `25 + (s − 5) × 2.5`               | `25/6`          |
-| Unrated               | the value for your median rating   | `25/3`          |
+### Before any match
 
-A duel is a two-player match, which can also end in a tie. In a top 3 you drag the three films into order, then validate: it is
-rated as a single three-player match (Plackett-Luce, the OpenSkill default).
+| Film                  | `mu0`                              | `sigma0` |
+| --------------------- | ---------------------------------- | -------- |
+| Rated `s` out of 10   | `25 + (s − 5) × 2.5`               | `25/6`   |
+| Unrated               | the value for your median rating   | `25/3`   |
 
-A value comes from all the matches at once, not from each in turn: the values that best explain
-every answer, each title held near its initial `mu`. So once B has beaten C, the earlier win of A
-over B counts for more, and the order of the answers does not matter. OpenSkill, played match after
-match, still gives `sigma`, which drives the choice of the next match. A series reopened by a new
-season starts over from the place it had.
+The value shown is `5 + (mu − 25) / 2.5`, kept between 0 and 10.
+
+### The formula
+
+Among the titles `S`, the chance that `w` is chosen as the best is (Plackett-Luce, `β = 25/6`):
+
+```
+p(w, S) = exp(mu_w / β) / Σ j∈S exp(mu_j / β)
+```
+
+and `p⁻(w, S)`, the chance that it is chosen as the worst, is the same with `−mu`. Each answer has a
+likelihood `L`:
+
+| Answer                              | `L`                                |
+| ----------------------------------- | ---------------------------------- |
+| Duel, `a` beats `b`                 | `p(a, {a,b})`                      |
+| Top 3, `a > b > c`                  | `p(a, {a,b,c}) × p(b, {b,c})`      |
+| Tie                                 | half a win and half a loss         |
+| Best `b` and worst `w` of five `S`  | `p(b, S) × p⁻(w, S − b)`           |
+
+`mu` is what best explains every answer at once, each title held near `mu0` (maximum a posteriori):
+
+```
+maximise   log P(mu) = − Σ titles (mu − mu0)² / (2 sigma0²) + Σ answers log L
+```
+
+`mu` is found by Newton steps, one title after the other (`src/lib/fit.ts`). So once B has beaten C,
+the earlier win of A over B counts for more, and the order of the answers does not matter.
+
+`sigma` drives the choice of the next match. For it, OpenSkill takes a best and worst as one match of
+five with the three others level. A series reopened by a new season starts over from the place it
+had.
+
+A top 3 is ordered by dragging, then validated. **Best/Worst** shows five titles: pick the best and
+the worst, nothing to order.
 
 Films, series (anime included), seasons, games, board games and books (manga and comics included)
 each have their own ranking. Single episodes and the watchlist are left out, as are unrated series and seasons with no episode
@@ -58,8 +89,9 @@ seasons and what you finished around the same time.
 A series keeps its place when you complete a new season of it, but that place counts as unsure
 again: it comes back in matches and can move a lot.
 
-Titles never compared come first, then those with fewer than 5 matches, then the rest. Within each
-group, matches start with what you finished recently and with what may still reach the top.
+A title just shown, answered or skipped, waits 10 screens before coming back (fewer when there are
+not enough titles). Titles never compared come first, then those with fewer than 5 matches, then the
+rest. Within each group, matches start with what you finished recently and with what may still reach the top.
 Opponents are of similar strength (within one Floppy point when possible) and, among those, the least
 compared. The recency bonus halves every 180 days, and fades as a title plays. A title skipped twice
 stops jumping the queue until the app is reopened.

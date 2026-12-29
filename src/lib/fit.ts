@@ -4,6 +4,9 @@ const SCALE = 25 / 6
 const PRECISION = 1e-3
 const MAX_ROUNDS = 200
 
+/** A match of five only says which title is the best and which is the worst. */
+export const BEST_WORST = 5
+
 /** Where a title is expected to be before looking at its matches. */
 export interface Prior {
   mu: number
@@ -20,7 +23,16 @@ export interface Game {
 
 /**
  * The mu of each title that best explains all the matches at once, each title
- * being held near its prior (Plackett-Luce, maximum a posteriori).
+ * being held near its prior (maximum a posteriori). With `β` = `SCALE`:
+ *
+ *   log P(mu) = − Σ titles (mu − prior.mu)² / 2·prior.sigma²  +  Σ matches log L
+ *
+ * and a choice of `w` among the titles `S` has probability
+ * `p(w, S) = exp(mu_w / β) / Σ j∈S exp(mu_j / β)` (Plackett-Luce):
+ *
+ * - duel and top 3, `a > b > c`: `L = p(a, {a,b,c}) · p(b, {b,c})`
+ * - tie: each pair counts as half a win and half a loss
+ * - best and worst of five: `L = p(b, S) · p⁻(w, S − b)`, `p⁻` being `p` with `−mu`
  *
  * Unlike a replay, where a match only moves its own players, this carries over:
  * once B has beaten C, the earlier win of A over B counts for more.
@@ -52,7 +64,22 @@ export function fit(
       // Slope and curvature of the log-posterior along this title.
       let slope = (expected - own) / sigma ** 2
       let curve = 1 / sigma ** 2
+      /**
+       * One choice among the players from `from` on, of the highest (`sign` 1) or
+       * of the lowest (`sign` −1), in which this title was or was not the one chosen.
+       */
+      const choice = (players: number[], from: number, chosen: boolean, sign: 1 | -1) => {
+        let total = 0
+        for (let j = from; j < players.length; j++) {
+          total += Math.exp((sign * (mu[players[j]] - own)) / SCALE)
+        }
+        const chance = 1 / total
+        slope += (sign * ((chosen ? 1 : 0) - chance)) / SCALE
+        curve += (chance * (1 - chance)) / SCALE ** 2
+      }
       for (const { players, tie } of played[i]) {
+        const place = players.indexOf(i)
+        const last = players.length - 1
         if (tie) {
           // Half a win and half a loss against each of the others.
           for (const other of players) {
@@ -61,18 +88,14 @@ export function fit(
             slope += (0.5 - win) / SCALE
             curve += (win * (1 - win)) / SCALE ** 2
           }
-          continue
-        }
-        // One choice of the best among those left, down to the place of the title.
-        const place = players.indexOf(i)
-        for (let stage = 0; stage <= Math.min(place, players.length - 2); stage++) {
-          let total = 0
-          for (let j = stage; j < players.length; j++) {
-            total += Math.exp((mu[players[j]] - own) / SCALE)
+        } else if (players.length === BEST_WORST) {
+          choice(players, 0, place === 0, 1)
+          if (place > 0) choice(players, 1, place === last, -1)
+        } else {
+          // One choice of the best among those left, down to the place of the title.
+          for (let stage = 0; stage <= Math.min(place, last - 1); stage++) {
+            choice(players, stage, stage === place, 1)
           }
-          const chance = 1 / total
-          slope += ((stage === place ? 1 : 0) - chance) / SCALE
-          curve += (chance * (1 - chance)) / SCALE ** 2
         }
       }
       // Newton's step, bounded so that a lopsided history cannot overshoot.
